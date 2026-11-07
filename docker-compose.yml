@@ -1,0 +1,50 @@
+name: contexta
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: contexta_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-contexta}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-contexta_secret_2026}
+      POSTGRES_DB: ${POSTGRES_DB:-contexta}
+      TZ: UTC
+    ports:
+      - "${POSTGRES_PORT:-5439}:5432"
+    volumes:
+      - contexta_pgdata:/var/lib/postgresql/data
+      - ./docker/init-test-db.sql:/docker-entrypoint-initdb.d/01-init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-contexta} -d ${POSTGRES_DB:-contexta}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: contexta_api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-contexta}:${POSTGRES_PASSWORD:-contexta_secret_2026}@postgres:5432/${POSTGRES_DB:-contexta}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-change-this-secret-key-at-least-32-chars-long}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-4-hydrogen}
+      APP_ENV: ${APP_ENV:-development}
+    ports:
+      - "${API_PORT:-8001}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/db', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    command: >
+      sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+
+volumes:
+  contexta_pgdata:
