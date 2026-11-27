@@ -1,0 +1,3829 @@
+openapi: 3.1.0
+info:
+  title: Contexta API
+  description: "\n**Contexta REST API v1** — серверний прикладний програмний інтерфейс програмної системи\n\
+    багатомодального керування особистими завданнями через мобільний інтерфейс ШІ та настільний\nмодуль\
+    \ контексту ESP32.\n\n### Ключові архітектурні гарантії\n- **Обов’язкове погодження змін (MF-5 / BR-C-01):**\
+    \ жодна зміна від ШІ, настільного пристрою чи\n  конфлікту синхронізації не змінює таблицю завдань\
+    \ без явного виклику `POST /api/v1/proposals/{id}/approve`.\n- **Ізоляція прав ESP32 (BR-C-02):**\
+    \ токен пристрою (`ctx_dev_...`) має область доступу виключно\n  `context:write` і повертає `403 Forbidden`\
+    \ на будь-якому ендпоінті керування завданнями.\n- **Ідемпотентність подій (BR-F-04):** кожна подія\
+    \ ідентифікується клієнтським UUIDv4, тому\n  одночасна доставка по BLE і Wi-Fi записується рівно\
+    \ один раз.\n- **Контроль версій (BR-A-01):** кожне завдання версіонується (`version`, заголовок `ETag`).\n\
+    - **Обробка помилок:** стандарт **RFC 9457 Problem Details** (`application/problem+json`).\n"
+  version: 1.0.0
+paths:
+  /api/v1/health:
+    get:
+      tags:
+      - Health
+      summary: Liveness probe
+      operationId: health_check_api_v1_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Health Check Api V1 Health Get
+  /api/v1/health/db:
+    get:
+      tags:
+      - Health
+      summary: Readiness probe with PostgreSQL connectivity check
+      operationId: db_health_check_api_v1_health_db_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Db Health Check Api V1 Health Db Get
+  /api/v1/auth/register:
+    post:
+      tags:
+      - Authentication
+      summary: Register a new user account with email and password (MF-1)
+      operationId: register_api_v1_auth_register_post
+      parameters:
+      - name: user-agent
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: User-Agent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokensResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/auth/login:
+    post:
+      tags:
+      - Authentication
+      summary: Authenticate with email and password (MF-1)
+      operationId: login_api_v1_auth_login_post
+      parameters:
+      - name: user-agent
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: User-Agent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokensResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/auth/google:
+    post:
+      tags:
+      - Authentication
+      summary: Sign in or register via Google OAuth2 ID token (MF-1)
+      operationId: google_sign_in_api_v1_auth_google_post
+      parameters:
+      - name: user-agent
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: User-Agent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoogleSignInRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokensResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/auth/refresh:
+    post:
+      tags:
+      - Authentication
+      summary: Rotate refresh token and issue a new JWT access token (MF-1)
+      operationId: refresh_tokens_api_v1_auth_refresh_post
+      parameters:
+      - name: user-agent
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: User-Agent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokensResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/auth/logout:
+    post:
+      tags:
+      - Authentication
+      summary: Revoke a single refresh token session
+      operationId: logout_api_v1_auth_logout_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+        required: true
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/auth/logout-all:
+    post:
+      tags:
+      - Authentication
+      summary: Logout from all devices by revoking all refresh tokens (MF-1)
+      operationId: logout_all_api_v1_auth_logout_all_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogoutAllResponse'
+      security:
+      - HTTPBearer: []
+  /api/v1/users/me:
+    get:
+      tags:
+      - Users & Privacy
+      summary: Get authenticated user profile, active context profile, and LLM quota
+      operationId: get_me_api_v1_users_me_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserMeResponse'
+      security:
+      - HTTPBearer: []
+    delete:
+      tags:
+      - Users & Privacy
+      summary: Permanently delete user account and all associated personal data (CR-6 / GDPR)
+      operationId: delete_my_account_api_v1_users_me_delete
+      responses:
+        '204':
+          description: Successful Response
+      security:
+      - HTTPBearer: []
+    patch:
+      tags:
+      - Users & Privacy
+      summary: Update user profile, locale, timezone, or voice transcript retention (CR-6)
+      operationId: update_me_api_v1_users_me_patch
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdateRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPublic'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/v1/users/me/export:
+    get:
+      tags:
+      - Users & Privacy
+      summary: Export all personal user data as structured JSON (CR-6 / GDPR)
+      operationId: export_my_data_api_v1_users_me_export_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GdprExportResponse'
+      security:
+      - HTTPBearer: []
+  /api/v1/devices/pairing-code:
+    post:
+      tags:
+      - Desk Devices (ESP32)
+      summary: Generate a one-time 6-digit pairing code for an ESP32 desk module (MF-1)
+      operationId: create_pairing_code_api_v1_devices_pairing_code_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePairingCodeRequest'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PairingCodeResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/v1/devices/pair:
+    post:
+      tags:
+      - Desk Devices (ESP32)
+      summary: Exchange a 6-digit pairing code for a scoped context:write device token (MF-1, BR-C-02)
+      operationId: pair_device_api_v1_devices_pair_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PairDeviceRequest'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PairDeviceResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/devices:
+    get:
+      tags:
+      - Desk Devices (ESP32)
+      summary: List all paired desk modules for the authenticated user
+      operationId: list_devices_api_v1_devices_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/DeskDeviceResponse'
+                type: array
+                title: Response List Devices Api V1 Devices Get
+      security:
+      - HTTPBearer: []
+  /api/v1/devices/{device_id}:
+    patch:
+      tags:
+      - Desk Devices (ESP32)
+      summary: Configure desk module name and ambient light/inactivity thresholds (MF-11, BR-I-03)
+      operationId: update_device_api_v1_devices__device_id__patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: device_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Device Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateDeviceRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeskDeviceResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - Desk Devices (ESP32)
+      summary: Unpair and remove a desk module
+      operationId: delete_device_api_v1_devices__device_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: device_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Device Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/devices/{device_id}/revoke:
+    post:
+      tags:
+      - Desk Devices (ESP32)
+      summary: Revoke a paired desk module token
+      operationId: revoke_device_api_v1_devices__device_id__revoke_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: device_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Device Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeskDeviceResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/profiles:
+    get:
+      tags:
+      - Context Profiles
+      summary: List all context profiles for the current user (MF-4)
+      operationId: list_profiles_api_v1_profiles_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/ContextProfileResponse'
+                type: array
+                title: Response List Profiles Api V1 Profiles Get
+      security:
+      - HTTPBearer: []
+    post:
+      tags:
+      - Context Profiles
+      summary: Create a new context profile (Free tier max 2, Pro unlimited)
+      operationId: create_profile_api_v1_profiles_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProfileRequest'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContextProfileResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/v1/profiles/{profile_id}:
+    get:
+      tags:
+      - Context Profiles
+      summary: Get a specific context profile
+      operationId: get_profile_api_v1_profiles__profile_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: profile_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Profile Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContextProfileResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    patch:
+      tags:
+      - Context Profiles
+      summary: Update context profile settings, button mapping, quiet hours, or filter rules (MF-4, MF-11)
+      operationId: update_profile_api_v1_profiles__profile_id__patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: profile_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Profile Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfileRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContextProfileResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - Context Profiles
+      summary: Delete a non-active context profile with no assigned tasks (BR-F-01, BR-F-02)
+      operationId: delete_profile_api_v1_profiles__profile_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: profile_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Profile Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/profiles/{profile_id}/activate:
+    post:
+      tags:
+      - Context Profiles
+      summary: Atomically activate a context profile and deactivate the previous one (BR-F-02, BR-A-02)
+      operationId: activate_profile_api_v1_profiles__profile_id__activate_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: profile_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Profile Id
+      - name: source
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/ChangeSource'
+          default: web
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContextProfileResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/tasks:
+    get:
+      tags:
+      - Tasks & Subtasks
+      summary: List tasks with filtering by profile, active context, status, priority, due range, and
+        search (MF-2, MF-10)
+      operationId: list_tasks_api_v1_tasks_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: profile_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Profile Id
+      - name: active_profile_only
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+          title: Active Profile Only
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/TaskStatus'
+          - type: 'null'
+          title: Status
+      - name: priority
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/TaskPriority'
+          - type: 'null'
+          title: Priority
+      - name: due_from
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Due From
+      - name: due_to
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Due To
+      - name: search
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Search
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedResponse_TaskResponse_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - Tasks & Subtasks
+      summary: Manually create a task in the owner's client (MF-2, BR-F-01, BR-COMP-01)
+      operationId: create_task_api_v1_tasks_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: source
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/ChangeSource'
+          default: web
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskCreateRequest'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/tasks/{task_id}:
+    get:
+      tags:
+      - Tasks & Subtasks
+      summary: Get a single task with its subtasks and ETag version header
+      operationId: get_task_api_v1_tasks__task_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: task_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Task Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    patch:
+      tags:
+      - Tasks & Subtasks
+      summary: Update a task with optional optimistic concurrency version check (ETag / expected_version)
+      operationId: update_task_api_v1_tasks__task_id__patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: task_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Task Id
+      - name: If-Match
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: If-Match
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskUpdateRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - Tasks & Subtasks
+      summary: Soft-delete a task while preserving proposal audit history (BR-F-03)
+      operationId: delete_task_api_v1_tasks__task_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: task_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Task Id
+      - name: expected_version
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            minimum: 1
+          - type: 'null'
+          title: Expected Version
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/tasks/{task_id}/complete:
+    post:
+      tags:
+      - Tasks & Subtasks
+      summary: Mark a task completed and schedule next occurrence if recurrence_rule is set (MF-2)
+      operationId: complete_task_api_v1_tasks__task_id__complete_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: task_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Task Id
+      - name: expected_version
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            minimum: 1
+          - type: 'null'
+          title: Expected Version
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskCompleteResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/tasks/{task_id}/subtasks:
+    post:
+      tags:
+      - Tasks & Subtasks
+      summary: Add a subtask to a task (MF-2)
+      operationId: create_subtask_api_v1_tasks__task_id__subtasks_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: task_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Task Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubtaskCreateRequest'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubtaskResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/tasks/{task_id}/subtasks/{subtask_id}:
+    patch:
+      tags:
+      - Tasks & Subtasks
+      summary: Update a subtask title, completion state, or order (MF-2)
+      operationId: update_subtask_api_v1_tasks__task_id__subtasks__subtask_id__patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: task_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Task Id
+      - name: subtask_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Subtask Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubtaskUpdateRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubtaskResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - Tasks & Subtasks
+      summary: Delete a subtask
+      operationId: delete_subtask_api_v1_tasks__task_id__subtasks__subtask_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: task_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Task Id
+      - name: subtask_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Subtask Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/voice/structure:
+    post:
+      tags:
+      - Intents & Voice LLM
+      summary: Structure a transcribed voice request via LLM into a Pending ChangeProposal (MF-8, MF-9,
+        BR-C-01, BR-C-04)
+      operationId: structure_voice_request_api_v1_voice_structure_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VoiceStructureRequest'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoiceStructureResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/v1/intents:
+    post:
+      tags:
+      - Intents & Voice LLM
+      summary: Submit a typed intent through the unified intent pipeline (MF-3, BR-C-01)
+      operationId: submit_intent_api_v1_intents_post
+      security:
+      - HTTPBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitIntentRequest'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubmitIntentResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - Intents & Voice LLM
+      summary: List chronological intent log for the authenticated user (MF-3, MF-6)
+      operationId: list_intents_api_v1_intents_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: intent_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/IntentType'
+          - type: 'null'
+          title: Intent Type
+      - name: source
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/ChangeSource'
+          - type: 'null'
+          title: Source
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedResponse_IntentResponse_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/proposals:
+    get:
+      tags:
+      - Change Proposals (Approval Workflow)
+      summary: List approval history and pending change proposals with filters (MF-5, MF-12, BR-C-03)
+      operationId: list_proposals_api_v1_proposals_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/ProposalStatus'
+          - type: 'null'
+          title: Status
+      - name: source
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/ChangeSource'
+          - type: 'null'
+          title: Source
+      - name: from_date
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: From Date
+      - name: to_date
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: To Date
+      - name: search
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Search
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedResponse_ChangeProposalResponse_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/proposals/{proposal_id}:
+    get:
+      tags:
+      - Change Proposals (Approval Workflow)
+      summary: Retrieve full details, diff, and field confidences of a change proposal
+      operationId: get_proposal_api_v1_proposals__proposal_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: proposal_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Proposal Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChangeProposalResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/proposals/{proposal_id}/approve:
+    post:
+      tags:
+      - Change Proposals (Approval Workflow)
+      summary: Explicitly approve and apply a pending change proposal (MF-5, BR-C-01, BR-A-01, BR-I-01)
+      operationId: approve_proposal_api_v1_proposals__proposal_id__approve_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: proposal_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Proposal Id
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - $ref: '#/components/schemas/ApproveProposalRequest'
+              - type: 'null'
+              title: Body
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApproveProposalResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/proposals/{proposal_id}/reject:
+    post:
+      tags:
+      - Change Proposals (Approval Workflow)
+      summary: Reject a pending change proposal while retaining it permanently in history (MF-5, BR-F-03)
+      operationId: reject_proposal_api_v1_proposals__proposal_id__reject_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: proposal_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Proposal Id
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - $ref: '#/components/schemas/RejectProposalRequest'
+              - type: 'null'
+              title: Body
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChangeProposalResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/sync/outbox:
+    post:
+      tags:
+      - Offline Synchronization
+      summary: Synchronize offline operations chronologically with conflict proposal generation (MF-17,
+        BR-A-03, BR-I-02)
+      operationId: sync_outbox_api_v1_sync_outbox_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SyncOutboxRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncOutboxResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/v1/events/context:
+    post:
+      tags:
+      - Events & IoT Context Stream
+      summary: Ingest a single context event from ESP32 Wi-Fi or Android BLE idempotently by UUID (MF-6,
+        BR-F-04, BR-A-02, BR-I-03)
+      operationId: ingest_context_event_api_v1_events_context_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContextEventIn'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContextEventIngestionResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/v1/events/context/batch:
+    post:
+      tags:
+      - Events & IoT Context Stream
+      summary: Ingest up to 200 buffered context events from ESP32 flash memory in sequence order (MF-20,
+        BR-A-03, BR-F-04)
+      operationId: ingest_context_batch_api_v1_events_context_batch_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContextEventBatchIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContextEventBatchResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/v1/events:
+    get:
+      tags:
+      - Events & IoT Context Stream
+      summary: List user, context, and command events with filtering (MF-6)
+      operationId: list_events_api_v1_events_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: category
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/EventCategory'
+          - type: 'null'
+          title: Category
+      - name: event_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Event Type
+      - name: from_date
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: From Date
+      - name: to_date
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: To Date
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedResponse_DomainEventResponse_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/analytics/aggregates:
+    get:
+      tags:
+      - Analytics & Batch Aggregates
+      summary: Retrieve daily/weekly execution aggregates per profile and overall (MF-7, MF-13, BR-COMP-02..03)
+      operationId: list_aggregates_api_v1_analytics_aggregates_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: period_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/AggregatePeriod'
+          - type: 'null'
+          title: Period Type
+      - name: profile_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Profile Id
+      - name: from_date
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: From Date
+      - name: to_date
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: To Date
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ExecutionAggregateResponse'
+                title: Response List Aggregates Api V1 Analytics Aggregates Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/analytics/recalculate:
+    post:
+      tags:
+      - Analytics & Batch Aggregates
+      summary: Recalculate daily or weekly execution aggregates for a specified period (MF-7)
+      operationId: recalculate_aggregates_api_v1_analytics_recalculate_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecalculateAggregatesRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/ExecutionAggregateResponse'
+                type: array
+                title: Response Recalculate Aggregates Api V1 Analytics Recalculate Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/v1/admin/health:
+    get:
+      tags:
+      - Administration (No Private Task Access)
+      summary: System health, DB status, device totals, and event/proposal queue overview
+      operationId: admin_health_api_v1_admin_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminHealthResponse'
+      security:
+      - HTTPBearer: []
+  /api/v1/admin/users:
+    get:
+      tags:
+      - Administration (No Private Task Access)
+      summary: List user account metadata and quotas without access to private task contents
+      operationId: admin_list_users_api_v1_admin_users_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedResponse_AdminUserMetadataResponse_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/admin/users/{user_id}/tier:
+    patch:
+      tags:
+      - Administration (No Private Task Access)
+      summary: Update a user's subscription tier (Free/Pro) or active status
+      operationId: admin_update_user_tier_api_v1_admin_users__user_id__tier_patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: User Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminUpdateUserTierRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPublic'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/admin/devices:
+    get:
+      tags:
+      - Administration (No Private Task Access)
+      summary: List registered ESP32 desk modules across the system
+      operationId: admin_list_devices_api_v1_admin_devices_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/DeviceStatus'
+          - type: 'null'
+          title: Status
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedResponse_DeskDeviceResponse_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/admin/devices/{device_id}/block:
+    post:
+      tags:
+      - Administration (No Private Task Access)
+      summary: Immediately block a compromised ESP32 desk module
+      operationId: admin_block_device_api_v1_admin_devices__device_id__block_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: device_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Device Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeskDeviceResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/admin/llm-usage:
+    get:
+      tags:
+      - Administration (No Private Task Access)
+      summary: Monitor LLM call volume, token counts, latency, and BO-5 cost budget ($0.30/active user)
+      operationId: admin_llm_usage_api_v1_admin_llm_usage_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 365
+          minimum: 1
+          default: 30
+          title: Days
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminLlmUsageSummaryResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/admin/events/archive:
+    post:
+      tags:
+      - Administration (No Private Task Access)
+      summary: Mark raw domain events older than 90 days as archived for cold Parquet storage (MF-7)
+      operationId: admin_archive_events_api_v1_admin_events_archive_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminArchiveEventsResponse'
+      security:
+      - HTTPBearer: []
+components:
+  schemas:
+    AdminArchiveEventsResponse:
+      properties:
+        archived_events_count:
+          type: integer
+          minimum: 0.0
+          title: Archived Events Count
+      type: object
+      required:
+      - archived_events_count
+      title: AdminArchiveEventsResponse
+    AdminHealthResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        database_connected:
+          type: boolean
+          title: Database Connected
+        users_total:
+          type: integer
+          title: Users Total
+        devices_by_status:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Devices By Status
+        events_total:
+          type: integer
+          title: Events Total
+        pending_proposals_total:
+          type: integer
+          title: Pending Proposals Total
+        llm_model:
+          type: string
+          title: Llm Model
+        llm_configured:
+          type: boolean
+          title: Llm Configured
+        checked_at:
+          type: string
+          format: date-time
+          title: Checked At
+      type: object
+      required:
+      - status
+      - database_connected
+      - users_total
+      - devices_by_status
+      - events_total
+      - pending_proposals_total
+      - llm_model
+      - llm_configured
+      - checked_at
+      title: AdminHealthResponse
+    AdminLlmUsageSummaryResponse:
+      properties:
+        window_days:
+          type: integer
+          title: Window Days
+        total_calls:
+          type: integer
+          title: Total Calls
+        active_users:
+          type: integer
+          title: Active Users
+        total_input_tokens:
+          type: integer
+          title: Total Input Tokens
+        total_output_tokens:
+          type: integer
+          title: Total Output Tokens
+        total_estimated_cost_usd:
+          type: number
+          title: Total Estimated Cost Usd
+        cost_per_active_user_usd:
+          type: number
+          title: Cost Per Active User Usd
+        avg_latency_ms:
+          type: number
+          title: Avg Latency Ms
+        bo5_budget_per_user_usd:
+          type: number
+          title: Bo5 Budget Per User Usd
+        within_bo5_budget:
+          type: boolean
+          title: Within Bo5 Budget
+      type: object
+      required:
+      - window_days
+      - total_calls
+      - active_users
+      - total_input_tokens
+      - total_output_tokens
+      - total_estimated_cost_usd
+      - cost_per_active_user_usd
+      - avg_latency_ms
+      - bo5_budget_per_user_usd
+      - within_bo5_budget
+      title: AdminLlmUsageSummaryResponse
+    AdminUpdateUserTierRequest:
+      properties:
+        subscription_tier:
+          anyOf:
+          - $ref: '#/components/schemas/SubscriptionTier'
+          - type: 'null'
+        is_active:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Is Active
+      type: object
+      title: AdminUpdateUserTierRequest
+    AdminUserMetadataResponse:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        email:
+          type: string
+          title: Email
+        full_name:
+          type: string
+          title: Full Name
+        role:
+          $ref: '#/components/schemas/UserRole'
+        subscription_tier:
+          $ref: '#/components/schemas/SubscriptionTier'
+        is_active:
+          type: boolean
+          title: Is Active
+        locale:
+          type: string
+          title: Locale
+        timezone:
+          type: string
+          title: Timezone
+        device_count:
+          type: integer
+          title: Device Count
+        llm_calls_this_month:
+          type: integer
+          title: Llm Calls This Month
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - email
+      - full_name
+      - role
+      - subscription_tier
+      - is_active
+      - locale
+      - timezone
+      - device_count
+      - llm_calls_this_month
+      - created_at
+      title: AdminUserMetadataResponse
+      description: Non-private user metadata strictly excluding task content (Vision & Scope Section 3.1).
+    AggregatePeriod:
+      type: string
+      enum:
+      - daily
+      - weekly
+      title: AggregatePeriod
+    ApproveProposalRequest:
+      properties:
+        overrides:
+          additionalProperties: true
+          type: object
+          title: Overrides
+          description: Optional user edits to proposed fields prior to applying.
+        confirmed_uncertain_fields:
+          items:
+            type: string
+          type: array
+          title: Confirmed Uncertain Fields
+          description: Explicit confirmation of fields with confidence < 0.7 (BR-I-01).
+        decision_reason:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Decision Reason
+      type: object
+      title: ApproveProposalRequest
+    ApproveProposalResponse:
+      properties:
+        proposal:
+          $ref: '#/components/schemas/ChangeProposalResponse'
+        task:
+          anyOf:
+          - $ref: '#/components/schemas/TaskResponse'
+          - type: 'null'
+        next_recurring_task:
+          anyOf:
+          - $ref: '#/components/schemas/TaskResponse'
+          - type: 'null'
+      type: object
+      required:
+      - proposal
+      title: ApproveProposalResponse
+    AuthTokensResponse:
+      properties:
+        access_token:
+          type: string
+          title: Access Token
+        refresh_token:
+          type: string
+          title: Refresh Token
+        token_type:
+          type: string
+          title: Token Type
+          default: Bearer
+        expires_in:
+          type: integer
+          title: Expires In
+        user:
+          $ref: '#/components/schemas/UserPublic'
+      type: object
+      required:
+      - access_token
+      - refresh_token
+      - expires_in
+      - user
+      title: AuthTokensResponse
+    ChangeProposalResponse:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        user_id:
+          type: string
+          format: uuid
+          title: User Id
+        intent_id:
+          type: string
+          format: uuid
+          title: Intent Id
+        target_task_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Target Task Id
+        target_task_version:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Target Task Version
+        source:
+          $ref: '#/components/schemas/ChangeSource'
+        intent_type:
+          $ref: '#/components/schemas/IntentType'
+        original_request_text:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Original Request Text
+        previous_payload:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Previous Payload
+        proposed_payload:
+          additionalProperties: true
+          type: object
+          title: Proposed Payload
+        applied_payload:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Applied Payload
+        field_confidences:
+          additionalProperties:
+            type: number
+          type: object
+          title: Field Confidences
+        uncertain_fields:
+          items:
+            type: string
+          type: array
+          title: Uncertain Fields
+        status:
+          $ref: '#/components/schemas/ProposalStatus'
+        decided_by_user_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Decided By User Id
+        decided_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Decided At
+        decision_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Decision Reason
+        expires_at:
+          type: string
+          format: date-time
+          title: Expires At
+        supersedes_proposal_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Supersedes Proposal Id
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - id
+      - user_id
+      - intent_id
+      - target_task_id
+      - target_task_version
+      - source
+      - intent_type
+      - original_request_text
+      - previous_payload
+      - proposed_payload
+      - applied_payload
+      - field_confidences
+      - uncertain_fields
+      - status
+      - decided_by_user_id
+      - decided_at
+      - decision_reason
+      - expires_at
+      - supersedes_proposal_id
+      - created_at
+      - updated_at
+      title: ChangeProposalResponse
+    ChangeSource:
+      type: string
+      enum:
+      - voice
+      - device
+      - web
+      - mobile
+      - sync
+      title: ChangeSource
+    ContextEventBatchIn:
+      properties:
+        events:
+          items:
+            $ref: '#/components/schemas/ContextEventIn'
+          type: array
+          maxItems: 200
+          minItems: 1
+          title: Events
+      type: object
+      required:
+      - events
+      title: ContextEventBatchIn
+    ContextEventBatchResponse:
+      properties:
+        total_received:
+          type: integer
+          title: Total Received
+        newly_stored:
+          type: integer
+          title: Newly Stored
+        deduplicated:
+          type: integer
+          title: Deduplicated
+        results:
+          items:
+            $ref: '#/components/schemas/ContextEventIngestionResponse'
+          type: array
+          title: Results
+      type: object
+      required:
+      - total_received
+      - newly_stored
+      - deduplicated
+      - results
+      title: ContextEventBatchResponse
+    ContextEventIn:
+      properties:
+        event_id:
+          type: string
+          format: uuid
+          title: Event Id
+          description: Client-generated UUID for exact-once deduplication across BLE and Wi-Fi (BR-F-04).
+        event_type:
+          type: string
+          maxLength: 64
+          minLength: 3
+          title: Event Type
+          description: E.g. context.profile_switched, context.light_changed, context.presence_detected,
+            context.presence_lost, context.touch_confirmed.
+        source:
+          $ref: '#/components/schemas/ChangeSource'
+          default: device
+        occurred_at:
+          type: string
+          format: date-time
+          title: Occurred At
+          description: UTC timestamp when the event occurred (BR-F-04).
+        sequence_number:
+          anyOf:
+          - type: integer
+            minimum: 0.0
+          - type: 'null'
+          title: Sequence Number
+        payload:
+          additionalProperties: true
+          type: object
+          title: Payload
+      type: object
+      required:
+      - event_id
+      - event_type
+      - occurred_at
+      title: ContextEventIn
+    ContextEventIngestionResponse:
+      properties:
+        event:
+          $ref: '#/components/schemas/DomainEventResponse'
+        deduplicated:
+          type: boolean
+          title: Deduplicated
+        active_profile_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Active Profile Id
+        presence_inferred:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Presence Inferred
+      type: object
+      required:
+      - event
+      - deduplicated
+      title: ContextEventIngestionResponse
+    ContextProfileResponse:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        user_id:
+          type: string
+          format: uuid
+          title: User Id
+        name:
+          type: string
+          title: Name
+        color_hex:
+          type: string
+          title: Color Hex
+        physical_button_number:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Physical Button Number
+        is_active:
+          type: boolean
+          title: Is Active
+        notification_policy:
+          $ref: '#/components/schemas/NotificationPolicy'
+        quiet_hours_start:
+          anyOf:
+          - type: string
+            format: time
+          - type: 'null'
+          title: Quiet Hours Start
+        quiet_hours_end:
+          anyOf:
+          - type: string
+            format: time
+          - type: 'null'
+          title: Quiet Hours End
+        working_hours_start:
+          anyOf:
+          - type: string
+            format: time
+          - type: 'null'
+          title: Working Hours Start
+        working_hours_end:
+          anyOf:
+          - type: string
+            format: time
+          - type: 'null'
+          title: Working Hours End
+        filter_rules:
+          additionalProperties: true
+          type: object
+          title: Filter Rules
+        ambient_behavior:
+          additionalProperties: true
+          type: object
+          title: Ambient Behavior
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - id
+      - user_id
+      - name
+      - color_hex
+      - physical_button_number
+      - is_active
+      - notification_policy
+      - quiet_hours_start
+      - quiet_hours_end
+      - working_hours_start
+      - working_hours_end
+      - filter_rules
+      - ambient_behavior
+      - created_at
+      - updated_at
+      title: ContextProfileResponse
+    CreatePairingCodeRequest:
+      properties:
+        device_name:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Device Name
+          default: Contexta Desk
+      type: object
+      title: CreatePairingCodeRequest
+    CreateProfileRequest:
+      properties:
+        name:
+          type: string
+          maxLength: 60
+          minLength: 1
+          title: Name
+        color_hex:
+          type: string
+          pattern: ^#[0-9A-Fa-f]{6}$
+          title: Color Hex
+          default: '#3B82F6'
+        physical_button_number:
+          anyOf:
+          - type: integer
+            maximum: 4.0
+            minimum: 1.0
+          - type: 'null'
+          title: Physical Button Number
+        notification_policy:
+          $ref: '#/components/schemas/NotificationPolicy'
+          default: normal
+        quiet_hours_start:
+          anyOf:
+          - type: string
+            format: time
+          - type: 'null'
+          title: Quiet Hours Start
+        quiet_hours_end:
+          anyOf:
+          - type: string
+            format: time
+          - type: 'null'
+          title: Quiet Hours End
+        working_hours_start:
+          anyOf:
+          - type: string
+            format: time
+          - type: 'null'
+          title: Working Hours Start
+        working_hours_end:
+          anyOf:
+          - type: string
+            format: time
+          - type: 'null'
+          title: Working Hours End
+        filter_rules:
+          additionalProperties: true
+          type: object
+          title: Filter Rules
+        ambient_behavior:
+          additionalProperties: true
+          type: object
+          title: Ambient Behavior
+      type: object
+      required:
+      - name
+      title: CreateProfileRequest
+    DeskDeviceResponse:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        user_id:
+          type: string
+          format: uuid
+          title: User Id
+        name:
+          type: string
+          title: Name
+        hardware_uid:
+          type: string
+          title: Hardware Uid
+        firmware_version:
+          type: string
+          title: Firmware Version
+        token_scope:
+          type: string
+          title: Token Scope
+        status:
+          $ref: '#/components/schemas/DeviceStatus'
+        light_threshold_lux:
+          type: number
+          title: Light Threshold Lux
+        inactivity_timeout_minutes:
+          type: integer
+          title: Inactivity Timeout Minutes
+        last_seq_num:
+          type: integer
+          title: Last Seq Num
+        is_user_present:
+          type: boolean
+          title: Is User Present
+        last_lux:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Last Lux
+        last_seen_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Last Seen At
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - id
+      - user_id
+      - name
+      - hardware_uid
+      - firmware_version
+      - token_scope
+      - status
+      - light_threshold_lux
+      - inactivity_timeout_minutes
+      - last_seq_num
+      - is_user_present
+      - last_lux
+      - last_seen_at
+      - created_at
+      - updated_at
+      title: DeskDeviceResponse
+    DeviceStatus:
+      type: string
+      enum:
+      - active
+      - blocked
+      - revoked
+      title: DeviceStatus
+    DomainEventResponse:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        user_id:
+          type: string
+          format: uuid
+          title: User Id
+        device_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Device Id
+        category:
+          $ref: '#/components/schemas/EventCategory'
+        event_type:
+          type: string
+          title: Event Type
+        source:
+          $ref: '#/components/schemas/ChangeSource'
+        sequence_number:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Sequence Number
+        payload:
+          additionalProperties: true
+          type: object
+          title: Payload
+        occurred_at:
+          type: string
+          format: date-time
+          title: Occurred At
+        received_at:
+          type: string
+          format: date-time
+          title: Received At
+        archived_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Archived At
+      type: object
+      required:
+      - id
+      - user_id
+      - device_id
+      - category
+      - event_type
+      - source
+      - sequence_number
+      - payload
+      - occurred_at
+      - received_at
+      - archived_at
+      title: DomainEventResponse
+    EventCategory:
+      type: string
+      enum:
+      - user
+      - context
+      - command
+      title: EventCategory
+    ExecutionAggregateResponse:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        user_id:
+          type: string
+          format: uuid
+          title: User Id
+        profile_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Profile Id
+        period_type:
+          $ref: '#/components/schemas/AggregatePeriod'
+        period_start:
+          type: string
+          format: date
+          title: Period Start
+        period_end:
+          type: string
+          format: date
+          title: Period End
+        tasks_created:
+          type: integer
+          title: Tasks Created
+        tasks_completed:
+          type: integer
+          title: Tasks Completed
+        tasks_with_deadline:
+          type: integer
+          title: Tasks With Deadline
+        tasks_completed_on_time:
+          type: integer
+          title: Tasks Completed On Time
+        on_time_rate_pct:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: On Time Rate Pct
+        profile_duration_seconds:
+          type: integer
+          title: Profile Duration Seconds
+        proposals_total:
+          type: integer
+          title: Proposals Total
+        proposals_approved:
+          type: integer
+          title: Proposals Approved
+        proposals_rejected:
+          type: integer
+          title: Proposals Rejected
+        avg_approval_seconds:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Avg Approval Seconds
+        calculated_at:
+          type: string
+          format: date-time
+          title: Calculated At
+      type: object
+      required:
+      - id
+      - user_id
+      - profile_id
+      - period_type
+      - period_start
+      - period_end
+      - tasks_created
+      - tasks_completed
+      - tasks_with_deadline
+      - tasks_completed_on_time
+      - on_time_rate_pct
+      - profile_duration_seconds
+      - proposals_total
+      - proposals_approved
+      - proposals_rejected
+      - avg_approval_seconds
+      - calculated_at
+      title: ExecutionAggregateResponse
+    GdprExportResponse:
+      properties:
+        exported_at:
+          type: string
+          title: Exported At
+        user:
+          additionalProperties: true
+          type: object
+          title: User
+        context_profiles:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Context Profiles
+        desk_devices:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Desk Devices
+        tasks:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Tasks
+        intents:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Intents
+        change_proposals:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Change Proposals
+        domain_events:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Domain Events
+        execution_aggregates:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Execution Aggregates
+      type: object
+      required:
+      - exported_at
+      - user
+      - context_profiles
+      - desk_devices
+      - tasks
+      - intents
+      - change_proposals
+      - domain_events
+      - execution_aggregates
+      title: GdprExportResponse
+    GoogleSignInRequest:
+      properties:
+        id_token:
+          type: string
+          minLength: 10
+          title: Id Token
+        locale:
+          type: string
+          pattern: ^(uk|en)$
+          title: Locale
+          default: uk
+        timezone:
+          type: string
+          maxLength: 64
+          title: Timezone
+          default: Europe/Kyiv
+      type: object
+      required:
+      - id_token
+      title: GoogleSignInRequest
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    IntentResponse:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        user_id:
+          type: string
+          format: uuid
+          title: User Id
+        intent_type:
+          $ref: '#/components/schemas/IntentType'
+        source:
+          $ref: '#/components/schemas/ChangeSource'
+        raw_input:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Raw Input
+        structured_payload:
+          additionalProperties: true
+          type: object
+          title: Structured Payload
+        target_task_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Target Task Id
+        target_profile_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Target Profile Id
+        requires_approval:
+          type: boolean
+          title: Requires Approval
+        execution_status:
+          $ref: '#/components/schemas/IntentStatus'
+        error_message:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error Message
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - user_id
+      - intent_type
+      - source
+      - raw_input
+      - structured_payload
+      - target_task_id
+      - target_profile_id
+      - requires_approval
+      - execution_status
+      - error_message
+      - created_at
+      title: IntentResponse
+    IntentStatus:
+      type: string
+      enum:
+      - received
+      - applied_directly
+      - proposal_created
+      - rejected
+      - failed
+      title: IntentStatus
+    IntentType:
+      type: string
+      enum:
+      - create_task
+      - update_task
+      - reschedule_task
+      - complete_task
+      - delete_task
+      - switch_profile
+      title: IntentType
+    LlmCallStatus:
+      type: string
+      enum:
+      - success
+      - fallback
+      - quota_exceeded
+      - error
+      title: LlmCallStatus
+    LoginRequest:
+      properties:
+        email:
+          type: string
+          format: email
+          title: Email
+        password:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Password
+      type: object
+      required:
+      - email
+      - password
+      title: LoginRequest
+    LogoutAllResponse:
+      properties:
+        revoked_sessions:
+          type: integer
+          title: Revoked Sessions
+      type: object
+      required:
+      - revoked_sessions
+      title: LogoutAllResponse
+    LogoutRequest:
+      properties:
+        refresh_token:
+          type: string
+          minLength: 10
+          title: Refresh Token
+      type: object
+      required:
+      - refresh_token
+      title: LogoutRequest
+    NotificationPolicy:
+      type: string
+      enum:
+      - silent
+      - normal
+      - urgent_only
+      title: NotificationPolicy
+    PaginatedResponse_AdminUserMetadataResponse_:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/AdminUserMetadataResponse'
+          type: array
+          title: Items
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+        limit:
+          type: integer
+          minimum: 1.0
+          title: Limit
+        offset:
+          type: integer
+          minimum: 0.0
+          title: Offset
+      type: object
+      required:
+      - items
+      - total
+      - limit
+      - offset
+      title: PaginatedResponse[AdminUserMetadataResponse]
+    PaginatedResponse_ChangeProposalResponse_:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/ChangeProposalResponse'
+          type: array
+          title: Items
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+        limit:
+          type: integer
+          minimum: 1.0
+          title: Limit
+        offset:
+          type: integer
+          minimum: 0.0
+          title: Offset
+      type: object
+      required:
+      - items
+      - total
+      - limit
+      - offset
+      title: PaginatedResponse[ChangeProposalResponse]
+    PaginatedResponse_DeskDeviceResponse_:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/DeskDeviceResponse'
+          type: array
+          title: Items
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+        limit:
+          type: integer
+          minimum: 1.0
+          title: Limit
+        offset:
+          type: integer
+          minimum: 0.0
+          title: Offset
+      type: object
+      required:
+      - items
+      - total
+      - limit
+      - offset
+      title: PaginatedResponse[DeskDeviceResponse]
+    PaginatedResponse_DomainEventResponse_:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/DomainEventResponse'
+          type: array
+          title: Items
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+        limit:
+          type: integer
+          minimum: 1.0
+          title: Limit
+        offset:
+          type: integer
+          minimum: 0.0
+          title: Offset
+      type: object
+      required:
+      - items
+      - total
+      - limit
+      - offset
+      title: PaginatedResponse[DomainEventResponse]
+    PaginatedResponse_IntentResponse_:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/IntentResponse'
+          type: array
+          title: Items
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+        limit:
+          type: integer
+          minimum: 1.0
+          title: Limit
+        offset:
+          type: integer
+          minimum: 0.0
+          title: Offset
+      type: object
+      required:
+      - items
+      - total
+      - limit
+      - offset
+      title: PaginatedResponse[IntentResponse]
+    PaginatedResponse_TaskResponse_:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/TaskResponse'
+          type: array
+          title: Items
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+        limit:
+          type: integer
+          minimum: 1.0
+          title: Limit
+        offset:
+          type: integer
+          minimum: 0.0
+          title: Offset
+      type: object
+      required:
+      - items
+      - total
+      - limit
+      - offset
+      title: PaginatedResponse[TaskResponse]
+    PairDeviceRequest:
+      properties:
+        pairing_code:
+          type: string
+          maxLength: 6
+          minLength: 6
+          pattern: ^\d{6}$
+          title: Pairing Code
+        hardware_uid:
+          type: string
+          maxLength: 64
+          minLength: 3
+          title: Hardware Uid
+        firmware_version:
+          type: string
+          maxLength: 32
+          title: Firmware Version
+          default: 1.0.0
+      type: object
+      required:
+      - pairing_code
+      - hardware_uid
+      title: PairDeviceRequest
+    PairDeviceResponse:
+      properties:
+        device:
+          $ref: '#/components/schemas/DeskDeviceResponse'
+        device_token:
+          type: string
+          title: Device Token
+          description: Revocable device token scoped strictly to 'context:write' (BR-C-02). Shown once.
+        scope:
+          type: string
+          title: Scope
+          default: context:write
+      type: object
+      required:
+      - device
+      - device_token
+      title: PairDeviceResponse
+    PairingCodeResponse:
+      properties:
+        code:
+          type: string
+          title: Code
+          description: One-time 6-digit pairing code shown in mobile app.
+        device_name:
+          type: string
+          title: Device Name
+        expires_at:
+          type: string
+          format: date-time
+          title: Expires At
+      type: object
+      required:
+      - code
+      - device_name
+      - expires_at
+      title: PairingCodeResponse
+    ProposalStatus:
+      type: string
+      enum:
+      - pending
+      - approved
+      - applied
+      - rejected
+      - expired
+      - conflicted
+      title: ProposalStatus
+    RecalculateAggregatesRequest:
+      properties:
+        period_type:
+          $ref: '#/components/schemas/AggregatePeriod'
+          default: daily
+        period_start:
+          type: string
+          format: date
+          title: Period Start
+      type: object
+      required:
+      - period_start
+      title: RecalculateAggregatesRequest
+    RefreshRequest:
+      properties:
+        refresh_token:
+          type: string
+          minLength: 10
+          title: Refresh Token
+      type: object
+      required:
+      - refresh_token
+      title: RefreshRequest
+    RegisterRequest:
+      properties:
+        email:
+          type: string
+          format: email
+          title: Email
+        password:
+          type: string
+          maxLength: 128
+          minLength: 8
+          title: Password
+        full_name:
+          type: string
+          maxLength: 120
+          minLength: 1
+          title: Full Name
+        locale:
+          type: string
+          pattern: ^(uk|en)$
+          title: Locale
+          default: uk
+        timezone:
+          type: string
+          maxLength: 64
+          title: Timezone
+          default: Europe/Kyiv
+      type: object
+      required:
+      - email
+      - password
+      - full_name
+      title: RegisterRequest
+    RejectProposalRequest:
+      properties:
+        reason:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Reason
+      type: object
+      title: RejectProposalRequest
+    SubmitIntentRequest:
+      properties:
+        intent_type:
+          $ref: '#/components/schemas/IntentType'
+        source:
+          $ref: '#/components/schemas/ChangeSource'
+          default: web
+        raw_input:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Raw Input
+        payload:
+          additionalProperties: true
+          type: object
+          title: Payload
+        target_task_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Target Task Id
+        target_profile_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Target Profile Id
+        field_confidences:
+          additionalProperties:
+            type: number
+          type: object
+          title: Field Confidences
+      type: object
+      required:
+      - intent_type
+      title: SubmitIntentRequest
+    SubmitIntentResponse:
+      properties:
+        intent:
+          $ref: '#/components/schemas/IntentResponse'
+        proposal:
+          anyOf:
+          - $ref: '#/components/schemas/ChangeProposalResponse'
+          - type: 'null'
+        task:
+          anyOf:
+          - $ref: '#/components/schemas/TaskResponse'
+          - type: 'null'
+        active_profile_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Active Profile Id
+      type: object
+      required:
+      - intent
+      title: SubmitIntentResponse
+    SubscriptionTier:
+      type: string
+      enum:
+      - free
+      - pro
+      title: SubscriptionTier
+    SubtaskCreateRequest:
+      properties:
+        title:
+          type: string
+          maxLength: 255
+          minLength: 1
+          title: Title
+        position:
+          anyOf:
+          - type: integer
+            minimum: 0.0
+          - type: 'null'
+          title: Position
+      type: object
+      required:
+      - title
+      title: SubtaskCreateRequest
+    SubtaskResponse:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        task_id:
+          type: string
+          format: uuid
+          title: Task Id
+        title:
+          type: string
+          title: Title
+        is_completed:
+          type: boolean
+          title: Is Completed
+        position:
+          type: integer
+          title: Position
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - id
+      - task_id
+      - title
+      - is_completed
+      - position
+      - created_at
+      - updated_at
+      title: SubtaskResponse
+    SubtaskUpdateRequest:
+      properties:
+        title:
+          anyOf:
+          - type: string
+            maxLength: 255
+            minLength: 1
+          - type: 'null'
+          title: Title
+        is_completed:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Is Completed
+        position:
+          anyOf:
+          - type: integer
+            minimum: 0.0
+          - type: 'null'
+          title: Position
+      type: object
+      title: SubtaskUpdateRequest
+    SyncOperationItem:
+      properties:
+        operation_id:
+          type: string
+          format: uuid
+          title: Operation Id
+        intent_type:
+          $ref: '#/components/schemas/IntentType'
+        task_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Task Id
+        base_version:
+          anyOf:
+          - type: integer
+            minimum: 1.0
+          - type: 'null'
+          title: Base Version
+        payload:
+          additionalProperties: true
+          type: object
+          title: Payload
+        client_timestamp:
+          type: string
+          format: date-time
+          title: Client Timestamp
+        client_sequence:
+          type: integer
+          minimum: 0.0
+          title: Client Sequence
+          default: 0
+      type: object
+      required:
+      - operation_id
+      - intent_type
+      - client_timestamp
+      title: SyncOperationItem
+    SyncOperationResultItem:
+      properties:
+        operation_id:
+          type: string
+          format: uuid
+          title: Operation Id
+        status:
+          type: string
+          title: Status
+        task_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Task Id
+        new_version:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: New Version
+        proposal_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Proposal Id
+        detail:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Detail
+      type: object
+      required:
+      - operation_id
+      - status
+      title: SyncOperationResultItem
+    SyncOutboxRequest:
+      properties:
+        operations:
+          items:
+            $ref: '#/components/schemas/SyncOperationItem'
+          type: array
+          maxItems: 200
+          minItems: 1
+          title: Operations
+      type: object
+      required:
+      - operations
+      title: SyncOutboxRequest
+    SyncOutboxResponse:
+      properties:
+        processed:
+          type: integer
+          title: Processed
+        applied:
+          type: integer
+          title: Applied
+        conflicts:
+          type: integer
+          title: Conflicts
+        results:
+          items:
+            $ref: '#/components/schemas/SyncOperationResultItem'
+          type: array
+          title: Results
+      type: object
+      required:
+      - processed
+      - applied
+      - conflicts
+      - results
+      title: SyncOutboxResponse
+    TaskCompleteResponse:
+      properties:
+        task:
+          $ref: '#/components/schemas/TaskResponse'
+        next_recurring_task:
+          anyOf:
+          - $ref: '#/components/schemas/TaskResponse'
+          - type: 'null'
+      type: object
+      required:
+      - task
+      title: TaskCompleteResponse
+    TaskCreateRequest:
+      properties:
+        title:
+          type: string
+          maxLength: 255
+          minLength: 1
+          title: Title
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+        profile_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Profile Id
+          description: Defaults to currently active context profile (BR-F-01).
+        priority:
+          $ref: '#/components/schemas/TaskPriority'
+          default: medium
+        due_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Due At
+        lead_time_minutes:
+          type: integer
+          maximum: 43200.0
+          minimum: 0.0
+          title: Lead Time Minutes
+          default: 30
+        recurrence_rule:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Recurrence Rule
+      type: object
+      required:
+      - title
+      title: TaskCreateRequest
+    TaskPriority:
+      type: string
+      enum:
+      - low
+      - medium
+      - high
+      - urgent
+      title: TaskPriority
+    TaskResponse:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        user_id:
+          type: string
+          format: uuid
+          title: User Id
+        profile_id:
+          type: string
+          format: uuid
+          title: Profile Id
+        title:
+          type: string
+          title: Title
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+        status:
+          $ref: '#/components/schemas/TaskStatus'
+        priority:
+          $ref: '#/components/schemas/TaskPriority'
+        due_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Due At
+        lead_time_minutes:
+          type: integer
+          title: Lead Time Minutes
+        reminder_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Reminder At
+        recurrence_rule:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Recurrence Rule
+        completed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Completed At
+        version:
+          type: integer
+          title: Version
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+        subtasks:
+          items:
+            $ref: '#/components/schemas/SubtaskResponse'
+          type: array
+          title: Subtasks
+      type: object
+      required:
+      - id
+      - user_id
+      - profile_id
+      - title
+      - description
+      - status
+      - priority
+      - due_at
+      - lead_time_minutes
+      - reminder_at
+      - recurrence_rule
+      - completed_at
+      - version
+      - created_at
+      - updated_at
+      title: TaskResponse
+    TaskStatus:
+      type: string
+      enum:
+      - todo
+      - in_progress
+      - done
+      - cancelled
+      title: TaskStatus
+    TaskUpdateRequest:
+      properties:
+        title:
+          anyOf:
+          - type: string
+            maxLength: 255
+            minLength: 1
+          - type: 'null'
+          title: Title
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+        profile_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Profile Id
+        status:
+          anyOf:
+          - $ref: '#/components/schemas/TaskStatus'
+          - type: 'null'
+        priority:
+          anyOf:
+          - $ref: '#/components/schemas/TaskPriority'
+          - type: 'null'
+        due_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Due At
+        lead_time_minutes:
+          anyOf:
+          - type: integer
+            maximum: 43200.0
+            minimum: 0.0
+          - type: 'null'
+          title: Lead Time Minutes
+        recurrence_rule:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Recurrence Rule
+        expected_version:
+          anyOf:
+          - type: integer
+            minimum: 1.0
+          - type: 'null'
+          title: Expected Version
+          description: Optimistic concurrency version check (BR-A-01).
+      type: object
+      title: TaskUpdateRequest
+    UpdateDeviceRequest:
+      properties:
+        name:
+          anyOf:
+          - type: string
+            maxLength: 100
+            minLength: 1
+          - type: 'null'
+          title: Name
+        light_threshold_lux:
+          anyOf:
+          - type: number
+            maximum: 100000.0
+            minimum: 0.0
+          - type: 'null'
+          title: Light Threshold Lux
+        inactivity_timeout_minutes:
+          anyOf:
+          - type: integer
+            maximum: 240.0
+            minimum: 1.0
+          - type: 'null'
+          title: Inactivity Timeout Minutes
+      type: object
+      title: UpdateDeviceRequest
+    UpdateProfileRequest:
+      properties:
+        name:
+          anyOf:
+          - type: string
+            maxLength: 60
+            minLength: 1
+          - type: 'null'
+          title: Name
+        color_hex:
+          anyOf:
+          - type: string
+            pattern: ^#[0-9A-Fa-f]{6}$
+          - type: 'null'
+          title: Color Hex
+        physical_button_number:
+          anyOf:
+          - type: integer
+            maximum: 4.0
+            minimum: 1.0
+          - type: 'null'
+          title: Physical Button Number
+        notification_policy:
+          anyOf:
+          - $ref: '#/components/schemas/NotificationPolicy'
+          - type: 'null'
+        quiet_hours_start:
+          anyOf:
+          - type: string
+            format: time
+          - type: 'null'
+          title: Quiet Hours Start
+        quiet_hours_end:
+          anyOf:
+          - type: string
+            format: time
+          - type: 'null'
+          title: Quiet Hours End
+        working_hours_start:
+          anyOf:
+          - type: string
+            format: time
+          - type: 'null'
+          title: Working Hours Start
+        working_hours_end:
+          anyOf:
+          - type: string
+            format: time
+          - type: 'null'
+          title: Working Hours End
+        filter_rules:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Filter Rules
+        ambient_behavior:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Ambient Behavior
+      type: object
+      title: UpdateProfileRequest
+    UserMeResponse:
+      properties:
+        user:
+          $ref: '#/components/schemas/UserPublic'
+        active_profile_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Active Profile Id
+        llm_used_this_month:
+          type: integer
+          minimum: 0.0
+          title: Llm Used This Month
+        llm_monthly_limit:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Llm Monthly Limit
+      type: object
+      required:
+      - user
+      - active_profile_id
+      - llm_used_this_month
+      - llm_monthly_limit
+      title: UserMeResponse
+    UserPublic:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        email:
+          type: string
+          title: Email
+        full_name:
+          type: string
+          title: Full Name
+        role:
+          $ref: '#/components/schemas/UserRole'
+        subscription_tier:
+          $ref: '#/components/schemas/SubscriptionTier'
+        locale:
+          type: string
+          title: Locale
+        timezone:
+          type: string
+          title: Timezone
+        transcript_retention_days:
+          type: integer
+          title: Transcript Retention Days
+        is_active:
+          type: boolean
+          title: Is Active
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - email
+      - full_name
+      - role
+      - subscription_tier
+      - locale
+      - timezone
+      - transcript_retention_days
+      - is_active
+      - created_at
+      title: UserPublic
+    UserRole:
+      type: string
+      enum:
+      - user
+      - admin
+      title: UserRole
+    UserUpdateRequest:
+      properties:
+        full_name:
+          anyOf:
+          - type: string
+            maxLength: 120
+            minLength: 1
+          - type: 'null'
+          title: Full Name
+        locale:
+          anyOf:
+          - type: string
+            pattern: ^(uk|en)$
+          - type: 'null'
+          title: Locale
+        timezone:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Timezone
+        transcript_retention_days:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Transcript Retention Days
+      type: object
+      title: UserUpdateRequest
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+    VoiceStructureRequest:
+      properties:
+        transcript:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          title: Transcript
+          description: On-device transcribed voice request text (no audio transmitted per BR-C-04).
+        active_profile_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Active Profile Id
+      type: object
+      required:
+      - transcript
+      title: VoiceStructureRequest
+    VoiceStructureResponse:
+      properties:
+        intent:
+          $ref: '#/components/schemas/IntentResponse'
+        proposal:
+          $ref: '#/components/schemas/ChangeProposalResponse'
+        llm_status:
+          $ref: '#/components/schemas/LlmCallStatus'
+        llm_model:
+          type: string
+          title: Llm Model
+        uncertain_fields:
+          items:
+            type: string
+          type: array
+          title: Uncertain Fields
+      type: object
+      required:
+      - intent
+      - proposal
+      - llm_status
+      - llm_model
+      - uncertain_fields
+      title: VoiceStructureResponse
+  securitySchemes:
+    HTTPBearer:
+      type: http
+      description: JWT Access Token (users/admins) or Device Token `ctx_dev_...` (`context:write` only).
+      scheme: bearer
