@@ -123,3 +123,40 @@ class ProposalRepository(BaseRepository):
             .where(ChangeProposal.status == ProposalStatus.PENDING)
         )
         return int((await self.session.execute(stmt)).scalar_one())
+
+    async def expire_overdue_all(self, now: datetime) -> list[tuple[uuid.UUID, uuid.UUID]]:
+        """Expire all pending proposals past 24h TTL across users and return (proposal_id, user_id)."""
+        stmt = (
+            update(ChangeProposal)
+            .where(
+                ChangeProposal.status == ProposalStatus.PENDING,
+                ChangeProposal.expires_at <= now,
+            )
+            .values(status=ProposalStatus.EXPIRED, updated_at=now)
+            .returning(ChangeProposal.id, ChangeProposal.user_id)
+        )
+        rows = (await self.session.execute(stmt)).all()
+        await self.session.flush()
+        return [(pid, uid) for pid, uid in rows]
+
+    async def scrub_original_text_before(self, user_id: uuid.UUID, cutoff: datetime) -> int:
+        """Scrub stored voice/original text older than retention cutoff (CR-6)."""
+        result = await self.session.execute(
+            update(ChangeProposal)
+            .where(
+                ChangeProposal.user_id == user_id,
+                ChangeProposal.original_request_text.is_not(None),
+                ChangeProposal.created_at < cutoff,
+            )
+            .values(original_request_text=None)
+        )
+        return int(result.rowcount or 0)
+
+    async def get_activity_counts_since(self, since: datetime) -> dict[str, int]:
+        stmt = (
+            select(ChangeProposal.status, func.count())
+            .where(ChangeProposal.created_at >= since)
+            .group_by(ChangeProposal.status)
+        )
+        rows = (await self.session.execute(stmt)).all()
+        return {str(status_val.value): int(cnt) for status_val, cnt in rows}

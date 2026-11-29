@@ -68,3 +68,23 @@ class IntentRepository(BaseRepository):
             .values(raw_input=None)
         )
         return int(result.rowcount or 0)
+
+    async def get_activity_counts_since(self, since: datetime) -> dict[str, dict[str, int]]:
+        src_rows = (
+            await self.session.execute(
+                select(Intent.source, func.count())
+                .where(Intent.created_at >= since)
+                .group_by(Intent.source)
+            )
+        ).all()
+        st_rows = (
+            await self.session.execute(
+                select(Intent.execution_status, func.count())
+                .where(Intent.created_at >= since)
+                .group_by(Intent.execution_status)
+            )
+        ).all()
+        return {
+            "by_source": {str(src.value): int(cnt) for src, cnt in src_rows},
+            "by_status": {str(st.value): int(cnt) for st, cnt in st_rows},
+        }

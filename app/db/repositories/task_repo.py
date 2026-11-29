@@ -138,6 +138,25 @@ class TaskRepository(BaseRepository):
         )
         return list((await self.session.execute(stmt)).scalars().all())
 
+    async def list_open_for_focus(
+        self, user_id: uuid.UUID, *, profile_id: uuid.UUID | None = None
+    ) -> list[Task]:
+        """Return all non-deleted open (todo/in_progress) tasks with subtasks for focus scoring."""
+        filters = [
+            Task.user_id == user_id,
+            Task.deleted_at.is_(None),
+            Task.status.in_([TaskStatus.TODO, TaskStatus.IN_PROGRESS]),
+        ]
+        if profile_id is not None:
+            filters.append(Task.profile_id == profile_id)
+        stmt = (
+            select(Task)
+            .options(selectinload(Task.subtasks))
+            .where(*filters)
+            .order_by(Task.due_at.asc().nulls_last(), Task.created_at.asc())
+        )
+        return list((await self.session.execute(stmt)).scalars().all())
+
     async def list_all_for_export(self, user_id: uuid.UUID) -> list[Task]:
         stmt = (
             select(Task)

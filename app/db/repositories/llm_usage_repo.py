@@ -54,3 +54,34 @@ class LlmUsageRepository(BaseRepository):
             "cost_per_active_user_usd": round(cost_per_user, 6),
             "avg_latency_ms": round(float(row[5]), 2) if row[5] is not None else 0.0,
         }
+
+    async def list_logs_filtered(
+        self,
+        *,
+        status: LlmCallStatus | None = None,
+        since: datetime | None = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> tuple[list[LlmUsageLog], int]:
+        filters = []
+        if status is not None:
+            filters.append(LlmUsageLog.status == status)
+        if since is not None:
+            filters.append(LlmUsageLog.created_at >= since)
+
+        total = int(
+            (
+                await self.session.execute(
+                    select(func.count()).select_from(LlmUsageLog).where(*filters)
+                )
+            ).scalar_one()
+        )
+        stmt = (
+            select(LlmUsageLog)
+            .where(*filters)
+            .order_by(LlmUsageLog.created_at.desc())
+            .limit(limit)
+            .offset(offset)
+        )
+        items = list((await self.session.execute(stmt)).scalars().all())
+        return items, total

@@ -110,3 +110,41 @@ class EventRepository(BaseRepository):
         )
         await self.session.flush()
         return int(result.rowcount or 0)
+
+    async def get_activity_summary_since(self, since: datetime) -> dict[str, Any]:
+        cat_rows = (
+            await self.session.execute(
+                select(DomainEvent.category, func.count())
+                .where(DomainEvent.occurred_at >= since)
+                .group_by(DomainEvent.category)
+            )
+        ).all()
+        by_category = {str(cat.value): int(cnt) for cat, cnt in cat_rows}
+
+        top_rows = (
+            await self.session.execute(
+                select(DomainEvent.event_type, func.count())
+                .where(DomainEvent.occurred_at >= since)
+                .group_by(DomainEvent.event_type)
+                .order_by(func.count().desc(), DomainEvent.event_type.asc())
+                .limit(10)
+            )
+        ).all()
+        top_event_types = [{"event_type": str(et), "count": int(cnt)} for et, cnt in top_rows]
+
+        counts_row = (
+            await self.session.execute(
+                select(
+                    func.count(DomainEvent.id),
+                    func.count(func.distinct(DomainEvent.user_id)),
+                    func.count(func.distinct(DomainEvent.device_id)),
+                ).where(DomainEvent.occurred_at >= since)
+            )
+        ).one()
+        return {
+            "total_events": int(counts_row[0] or 0),
+            "active_users_count": int(counts_row[1] or 0),
+            "active_devices_count": int(counts_row[2] or 0),
+            "by_category": by_category,
+            "top_event_types": top_event_types,
+        }

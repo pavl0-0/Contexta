@@ -5,6 +5,7 @@ from datetime import datetime
 
 from sqlalchemy import delete, func, select, update
 
+from app.db.models.enums import UserRole
 from app.db.models.task import Task
 from app.db.models.user import RefreshToken, User
 from app.db.repositories.base import BaseRepository
@@ -43,6 +44,23 @@ class UserRepository(BaseRepository):
         return int(
             (await self.session.execute(select(func.count()).select_from(User))).scalar_one()
         )
+
+    async def count_active_admins(self) -> int:
+        stmt = (
+            select(func.count())
+            .select_from(User)
+            .where(User.role == UserRole.ADMIN, User.is_active.is_(True))
+        )
+        return int((await self.session.execute(stmt)).scalar_one())
+
+    async def list_all_active_ids(self) -> list[uuid.UUID]:
+        stmt = select(User.id).where(User.is_active.is_(True))
+        return list((await self.session.execute(stmt)).scalars().all())
+
+    async def list_users_with_retention(self) -> list[tuple[uuid.UUID, int]]:
+        stmt = select(User.id, User.transcript_retention_days)
+        rows = (await self.session.execute(stmt)).all()
+        return [(uid, int(days)) for uid, days in rows]
 
     async def delete_user_gdpr(self, user_id: uuid.UUID) -> bool:
         """Delete user tasks first (respecting tasks.profile_id RESTRICT), then cascade-delete user."""

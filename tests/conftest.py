@@ -157,7 +157,7 @@ async def clean_database(test_app, fake_llm: FakeLlmGateway) -> AsyncIterator[No
     async with test_app.state.session_factory() as session:
         await session.execute(
             text(
-                "TRUNCATE TABLE llm_usage_logs, execution_aggregates, domain_events, "
+                "TRUNCATE TABLE admin_audit_logs, system_settings, llm_usage_logs, execution_aggregates, domain_events, "
                 "change_proposals, intents, subtasks, tasks, profile_activity_intervals, "
                 "context_profiles, desk_devices, device_pairing_codes, refresh_tokens, users "
                 "RESTART IDENTITY CASCADE"

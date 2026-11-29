@@ -5,6 +5,7 @@ from types import TracebackType
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.db.repositories.admin_repo import AdminRepository
 from app.db.repositories.aggregate_repo import AggregateRepository
 from app.db.repositories.device_repo import DeviceRepository
 from app.db.repositories.event_repo import EventRepository
@@ -26,6 +27,7 @@ class AsyncUnitOfWork:
     async def __aenter__(self) -> AsyncUnitOfWork:
         self._session = self._session_factory()
         self.users = UserRepository(self._session)
+        self.admin = AdminRepository(self._session)
         self.devices = DeviceRepository(self._session)
         self.profiles = ProfileRepository(self._session)
         self.tasks = TaskRepository(self._session)

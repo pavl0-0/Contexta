@@ -1,3 +1,4 @@
+from app.db.models.admin import AdminAuditLog, SystemSetting
 from app.db.models.aggregate import ExecutionAggregate
 from app.db.models.device import DeskDevice, DevicePairingCode
 from app.db.models.event import DomainEvent
@@ -9,6 +10,7 @@ from app.db.models.task import Subtask, Task
 from app.db.models.user import RefreshToken, User
 
 __all__ = [
+    "AdminAuditLog",
     "ChangeProposal",
     "ContextProfile",
     "DeskDevice",
@@ -20,6 +22,7 @@ __all__ = [
     "ProfileActivityInterval",
     "RefreshToken",
     "Subtask",
+    "SystemSetting",
     "Task",
     "User",
 ]
