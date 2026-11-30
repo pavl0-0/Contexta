@@ -26,6 +26,7 @@ from app.db.models.task import Task
 from app.db.models.user import User
 from app.db.uow import AsyncUnitOfWork
 from app.services.profile_service import ProfileService
+from app.services.system_settings_service import SystemSettingsService
 from app.services.task_service import TaskService, snapshot_task_fields
 
 
@@ -57,12 +58,14 @@ class IntentService:
         task_service: TaskService,
         profile_service: ProfileService,
         event_publisher: EventPublisher,
+        system_settings: SystemSettingsService | None = None,
     ) -> None:
         self._settings = settings
         self._llm_gateway = llm_gateway
         self._task_service = task_service
         self._profile_service = profile_service
         self._event_publisher = event_publisher
+        self._system_settings = system_settings or SystemSettingsService(settings)
 
     async def structure_voice_request(
         self,
@@ -74,11 +77,12 @@ class IntentService:
     ) -> VoiceStructuringOutcome:
         now = datetime.now(UTC)
 
-        # Enforce monthly LLM quota for Free tier (30 drafts/month)
+        # Enforce monthly LLM quota for Free tier (configurable via system_settings)
         if user.subscription_tier == SubscriptionTier.FREE:
+            monthly_quota = await self._system_settings.get_int(uow, "free_monthly_llm_quota")
             month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
             used = await uow.llm_usage.count_user_calls_since(user.id, month_start)
-            if used >= self._settings.free_monthly_llm_quota:
+            if used >= monthly_quota:
                 await uow.llm_usage.create(
                     LlmUsageLog(
                         user_id=user.id,
@@ -90,7 +94,7 @@ class IntentService:
                 )
                 await uow.commit()
                 raise QuotaExceededError(
-                    f"Monthly AI voice draft quota ({self._settings.free_monthly_llm_quota}) exceeded for Free tier.",
+                    f"Monthly AI voice draft quota ({monthly_quota}) exceeded for Free tier.",
                     error_code="LLM_QUOTA_EXCEEDED",
                 )
 
@@ -177,13 +181,15 @@ class IntentService:
         else:
             proposed_payload = {"profile_id": str(matched_profile.id), "profile_name": matched_profile.name}
 
-        # Compute uncertain fields where confidence < 0.7 (BR-I-01)
+        # Compute uncertain fields where confidence < dynamic threshold (BR-I-01)
+        conf_threshold = await self._system_settings.get_float(uow, "llm_confidence_threshold")
+        ttl_hours = await self._system_settings.get_int(uow, "proposal_ttl_hours")
         confidences = {
             k: round(max(0.0, min(1.0, float(v))), 3)
             for k, v in out.field_confidences.items()
         }
         uncertain_fields = sorted(
-            field for field, score in confidences.items() if score < self._settings.llm_confidence_threshold
+            field for field, score in confidences.items() if score < conf_threshold
         )
 
         # Respect user's configurable transcript retention policy (0 = never stored, CR-6)
@@ -218,7 +224,7 @@ class IntentService:
                 field_confidences=confidences,
                 uncertain_fields=uncertain_fields,
                 status=ProposalStatus.PENDING,
-                expires_at=now + timedelta(hours=self._settings.proposal_ttl_hours),
+                expires_at=now + timedelta(hours=ttl_hours),
             )
         )
 
@@ -312,9 +318,11 @@ class IntentService:
                 if target_task is None:
                     raise NotFoundError("Target task not found.")
 
+            conf_threshold = await self._system_settings.get_float(uow, "llm_confidence_threshold")
+            ttl_hours = await self._system_settings.get_int(uow, "proposal_ttl_hours")
             conf = field_confidences or {}
             uncertain = sorted(
-                k for k, v in conf.items() if float(v) < self._settings.llm_confidence_threshold
+                k for k, v in conf.items() if float(v) < conf_threshold
             )
             intent = await uow.intents.create(
                 Intent(
@@ -343,7 +351,7 @@ class IntentService:
                     field_confidences=conf,
                     uncertain_fields=uncertain,
                     status=ProposalStatus.PENDING,
-                    expires_at=now + timedelta(hours=self._settings.proposal_ttl_hours),
+                    expires_at=now + timedelta(hours=ttl_hours),
                 )
             )
             await uow.commit()

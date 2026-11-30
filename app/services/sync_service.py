@@ -19,6 +19,7 @@ from app.db.models.intent import Intent
 from app.db.models.proposal import ChangeProposal
 from app.db.models.user import User
 from app.db.uow import AsyncUnitOfWork
+from app.services.system_settings_service import SystemSettingsService
 from app.services.task_service import TaskService, snapshot_task_fields
 
 
@@ -52,10 +53,12 @@ class SyncService:
         settings: Settings,
         task_service: TaskService,
         event_publisher: EventPublisher,
+        system_settings: SystemSettingsService | None = None,
     ) -> None:
         self._settings = settings
         self._task_service = task_service
         self._event_publisher = event_publisher
+        self._system_settings = system_settings or SystemSettingsService(settings)
 
     async def process_outbox(
         self,
@@ -159,6 +162,7 @@ class SyncService:
                         execution_status=IntentStatus.PROPOSAL_CREATED,
                     )
                 )
+                ttl_hours = await self._system_settings.get_int(uow, "proposal_ttl_hours")
                 proposal = await uow.proposals.create(
                     ChangeProposal(
                         user_id=user.id,
@@ -175,7 +179,7 @@ class SyncService:
                         field_confidences={},
                         uncertain_fields=[],
                         status=ProposalStatus.PENDING,
-                        expires_at=now + timedelta(hours=self._settings.proposal_ttl_hours),
+                        expires_at=now + timedelta(hours=ttl_hours),
                     )
                 )
                 await self._event_publisher.publish(

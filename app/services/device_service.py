@@ -15,6 +15,7 @@ from app.core.security import generate_device_token, generate_pairing_code, sha2
 from app.db.models.device import DeskDevice, DevicePairingCode
 from app.db.models.enums import DeviceStatus
 from app.db.uow import AsyncUnitOfWork
+from app.services.system_settings_service import SystemSettingsService
 
 
 @dataclass(frozen=True)
@@ -33,16 +34,20 @@ class DevicePairResult:
 class DeviceService:
     """ESP32 desk module pairing, configuration, and revocation (MF-1, MF-11, BR-C-02)."""
 
-    def __init__(self, settings: Settings) -> None:
+    def __init__(
+        self, settings: Settings, *, system_settings: SystemSettingsService | None = None
+    ) -> None:
         self._settings = settings
+        self._system_settings = system_settings or SystemSettingsService(settings)
 
     async def generate_pairing_code(
         self, uow: AsyncUnitOfWork, *, user_id: uuid.UUID, device_name: str = "Contexta Desk"
     ) -> PairingCodeResult:
+        max_devices = await self._system_settings.get_int(uow, "max_devices_per_user")
         count = await uow.devices.count_for_user(user_id)
-        if count >= self._settings.max_devices_per_user:
+        if count >= max_devices:
             raise QuotaExceededError(
-                f"Maximum of {self._settings.max_devices_per_user} desk modules per user reached.",
+                f"Maximum of {max_devices} desk modules per user reached.",
                 error_code="MAX_DEVICES_REACHED",
             )
 
@@ -95,10 +100,11 @@ class DeviceService:
             existing.last_seen_at = now
             device = existing
         else:
+            max_devices = await self._system_settings.get_int(uow, "max_devices_per_user")
             count = await uow.devices.count_for_user(code_record.user_id)
-            if count >= self._settings.max_devices_per_user:
+            if count >= max_devices:
                 raise QuotaExceededError(
-                    f"Maximum of {self._settings.max_devices_per_user} desk modules per user reached.",
+                    f"Maximum of {max_devices} desk modules per user reached.",
                     error_code="MAX_DEVICES_REACHED",
                 )
             device = await uow.devices.create_device(

@@ -11,14 +11,22 @@ from app.db.models.enums import ChangeSource, EventCategory, NotificationPolicy,
 from app.db.models.profile import ContextProfile
 from app.db.models.user import User
 from app.db.uow import AsyncUnitOfWork
+from app.services.system_settings_service import SystemSettingsService
 
 
 class ProfileService:
     """Context profiles CRUD and atomic single-active profile switching (MF-4, BR-F-02, BR-A-02)."""
 
-    def __init__(self, *, settings: Settings, event_publisher: EventPublisher) -> None:
+    def __init__(
+        self,
+        *,
+        settings: Settings,
+        event_publisher: EventPublisher,
+        system_settings: SystemSettingsService | None = None,
+    ) -> None:
         self._settings = settings
         self._event_publisher = event_publisher
+        self._system_settings = system_settings or SystemSettingsService(settings)
 
     async def list_profiles(
         self, uow: AsyncUnitOfWork, *, user_id: uuid.UUID
@@ -50,10 +58,11 @@ class ProfileService:
         ambient_behavior: dict[str, Any] | None = None,
     ) -> ContextProfile:
         if user.subscription_tier == SubscriptionTier.FREE:
+            max_profiles = await self._system_settings.get_int(uow, "free_max_profiles")
             existing_count = await uow.profiles.count_for_user(user.id)
-            if existing_count >= self._settings.free_max_profiles:
+            if existing_count >= max_profiles:
                 raise QuotaExceededError(
-                    f"Free tier allows up to {self._settings.free_max_profiles} context profiles. "
+                    f"Free tier allows up to {max_profiles} context profiles. "
                     "Upgrade to Pro for unlimited profiles.",
                     error_code="PROFILE_LIMIT_REACHED",
                 )

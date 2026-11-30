@@ -8,13 +8,17 @@ from app.core.config import Settings
 from app.db.models.aggregate import ExecutionAggregate
 from app.db.models.enums import AggregatePeriod, ProposalStatus, TaskStatus
 from app.db.uow import AsyncUnitOfWork
+from app.services.system_settings_service import SystemSettingsService
 
 
 class AnalyticsService:
     """Batch and on-demand execution aggregate calculation (MF-7, MF-13, BR-COMP-02, BR-COMP-03)."""
 
-    def __init__(self, settings: Settings) -> None:
+    def __init__(
+        self, settings: Settings, *, system_settings: SystemSettingsService | None = None
+    ) -> None:
         self._settings = settings
+        self._system_settings = system_settings or SystemSettingsService(settings)
 
     async def recalculate_period(
         self,
@@ -24,6 +28,7 @@ class AnalyticsService:
         period_type: AggregatePeriod,
         period_start: date,
         reference_now: datetime | None = None,
+        commit: bool = True,
     ) -> list[ExecutionAggregate]:
         now = reference_now or datetime.now(UTC)
         period_end = (
@@ -148,7 +153,8 @@ class AnalyticsService:
             calculated_at=now,
         )
         saved.append(total_agg)
-        await uow.commit()
+        if commit:
+            await uow.commit()
         return saved
 
     async def list_aggregates(
@@ -169,9 +175,11 @@ class AnalyticsService:
             to_date=to_date,
         )
 
-    async def archive_expired_events(self, uow: AsyncUnitOfWork) -> int:
+    async def archive_expired_events(self, uow: AsyncUnitOfWork, *, commit: bool = True) -> int:
         now = datetime.now(UTC)
-        cutoff = now - timedelta(days=self._settings.event_archive_days)
+        archive_days = await self._system_settings.get_int(uow, "event_archive_days")
+        cutoff = now - timedelta(days=archive_days)
         count = await uow.events.mark_archived_before(cutoff, now)
-        await uow.commit()
+        if commit:
+            await uow.commit()
         return count

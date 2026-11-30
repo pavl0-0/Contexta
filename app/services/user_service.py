@@ -10,13 +10,17 @@ from app.core.exceptions import DomainValidationError, NotFoundError
 from app.db.models.enums import SubscriptionTier
 from app.db.models.user import User
 from app.db.uow import AsyncUnitOfWork
+from app.services.system_settings_service import SystemSettingsService
 
 
 class UserService:
     """User settings, quota inspection, and GDPR export/deletion (CR-6)."""
 
-    def __init__(self, settings: Settings) -> None:
+    def __init__(
+        self, settings: Settings, *, system_settings: SystemSettingsService | None = None
+    ) -> None:
         self._settings = settings
+        self._system_settings = system_settings or SystemSettingsService(settings)
 
     async def get_profile_summary(
         self, uow: AsyncUnitOfWork, *, user_id: uuid.UUID
@@ -29,11 +33,8 @@ class UserService:
             day=1, hour=0, minute=0, second=0, microsecond=0
         )
         llm_used = await uow.llm_usage.count_user_calls_since(user_id, month_start)
-        llm_limit = (
-            None
-            if user.subscription_tier == SubscriptionTier.PRO
-            else self._settings.free_monthly_llm_quota
-        )
+        free_quota = await self._system_settings.get_int(uow, "free_monthly_llm_quota")
+        llm_limit = None if user.subscription_tier == SubscriptionTier.PRO else free_quota
         return {
             "user": user,
             "active_profile_id": active_profile.id if active_profile else None,
