@@ -5,7 +5,29 @@ from zoneinfo import ZoneInfo
 
 from dateutil.rrule import rrulestr
 
-from app.db.models.enums import TaskPriority
+from app.db.models.enums import NotificationPolicy, TaskPriority
+
+
+def is_in_quiet_hours(
+    *,
+    reference_utc: datetime,
+    quiet_hours_start: time | None,
+    quiet_hours_end: time | None,
+    user_timezone: str,
+) -> bool:
+    """Check whether a UTC instant falls within the profile's configured quiet window."""
+    if quiet_hours_start is None or quiet_hours_end is None or quiet_hours_start == quiet_hours_end:
+        return False
+
+    ref_utc = (
+        reference_utc.astimezone(UTC)
+        if reference_utc.tzinfo
+        else reference_utc.replace(tzinfo=UTC)
+    )
+    local_t = ref_utc.astimezone(ZoneInfo(user_timezone)).time().replace(tzinfo=None)
+    if quiet_hours_start < quiet_hours_end:
+        return quiet_hours_start <= local_t < quiet_hours_end
+    return local_t >= quiet_hours_start or local_t < quiet_hours_end
 
 
 def calculate_reminder_at(
@@ -16,15 +38,21 @@ def calculate_reminder_at(
     quiet_hours_start: time | None,
     quiet_hours_end: time | None,
     user_timezone: str,
+    notification_policy: NotificationPolicy = NotificationPolicy.NORMAL,
 ) -> datetime | None:
-    """Calculate local reminder timestamp in UTC according to BR-COMP-01.
+    """Calculate local reminder timestamp in UTC according to BR-COMP-01 and NotificationPolicy.
 
     Formula:
         Reminder_Time = Due_DateTime - Lead_Time.
+        If policy is SILENT -> None; if policy is URGENT_ONLY and priority != URGENT -> None.
         If Reminder_Time falls into quiet hours of the profile AND priority != URGENT,
         shift Reminder_Time to End_Of_Quiet_Hours in the user's timezone.
     """
     if due_at is None:
+        return None
+    if notification_policy == NotificationPolicy.SILENT:
+        return None
+    if notification_policy == NotificationPolicy.URGENT_ONLY and priority != TaskPriority.URGENT:
         return None
 
     due_utc = due_at.astimezone(UTC) if due_at.tzinfo else due_at.replace(tzinfo=UTC)

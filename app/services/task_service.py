@@ -11,6 +11,7 @@ from app.db.models.enums import (
     EventCategory,
     IntentStatus,
     IntentType,
+    NotificationPolicy,
     TaskPriority,
     TaskStatus,
 )
@@ -122,6 +123,7 @@ class TaskService:
             quiet_hours_start=profile.quiet_hours_start,
             quiet_hours_end=profile.quiet_hours_end,
             user_timezone=user.timezone,
+            notification_policy=profile.notification_policy,
         )
 
         task = await uow.tasks.create(
@@ -248,6 +250,9 @@ class TaskService:
             quiet_hours_start=target_profile.quiet_hours_start if target_profile else None,
             quiet_hours_end=target_profile.quiet_hours_end if target_profile else None,
             user_timezone=user.timezone,
+            notification_policy=(
+                target_profile.notification_policy if target_profile else NotificationPolicy.NORMAL
+            ),
         )
         task.version += 1
         task.updated_at = now

@@ -5,12 +5,14 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, Header, Query, Response, status
 
-from app.api.deps import get_current_user, get_task_service, get_uow
+from app.api.deps import get_current_user, get_focus_service, get_task_service, get_uow
 from app.db.models.enums import ChangeSource, TaskPriority, TaskStatus
 from app.db.models.user import User
 from app.db.uow import AsyncUnitOfWork
 from app.schemas.common import PaginatedResponse
 from app.schemas.task import (
+    FocusQueueResponse,
+    FocusTaskItemResponse,
     SubtaskCreateRequest,
     SubtaskResponse,
     SubtaskUpdateRequest,
@@ -19,6 +21,7 @@ from app.schemas.task import (
     TaskResponse,
     TaskUpdateRequest,
 )
+from app.services.focus_service import FocusService
 from app.services.task_service import TaskService
 
 router = APIRouter(prefix="/tasks", tags=["Tasks & Subtasks"])
@@ -99,6 +102,44 @@ async def create_task(
     )
     response.headers["ETag"] = f'"v{task.version}"'
     return TaskResponse.model_validate(task)
+
+
+@router.get(
+    "/focus",
+    response_model=FocusQueueResponse,
+    summary="Build context-aware prioritized focus queue with multimodal notification routing (BR-F-02, BR-COMP-01, BR-I-03)",
+)
+async def get_focus_queue(
+    limit: int = Query(default=10, ge=1, le=50),
+    include_other_profiles: bool = Query(default=False),
+    current_user: User = Depends(get_current_user),
+    uow: AsyncUnitOfWork = Depends(get_uow),
+    focus_service: FocusService = Depends(get_focus_service),
+) -> FocusQueueResponse:
+    result = await focus_service.build_focus_queue(
+        uow,
+        user=current_user,
+        limit=limit,
+        include_other_profiles=include_other_profiles,
+    )
+    return FocusQueueResponse(
+        generated_at=result.generated_at,
+        active_profile_id=result.active_profile_id,
+        active_profile_name=result.active_profile_name,
+        desk_user_present=result.desk_user_present,
+        in_quiet_hours=result.in_quiet_hours,
+        total_open_tasks=result.total_open_tasks,
+        items=[
+            FocusTaskItemResponse(
+                task=TaskResponse.model_validate(item.task),
+                focus_score=item.focus_score,
+                delivery_channel=item.delivery_channel,
+                is_overdue=item.is_overdue,
+                score_reasons=item.score_reasons,
+            )
+            for item in result.items
+        ],
+    )
 
 
 @router.get(

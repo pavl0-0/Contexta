@@ -78,3 +78,21 @@ class TaskResponse(OrmSchema):
 class TaskCompleteResponse(BaseModel):
     task: TaskResponse
     next_recurring_task: TaskResponse | None = None
+
+
+class FocusTaskItemResponse(BaseModel):
+    task: TaskResponse
+    focus_score: float
+    delivery_channel: str
+    is_overdue: bool
+    score_reasons: list[str]
+
+
+class FocusQueueResponse(BaseModel):
+    generated_at: datetime
+    active_profile_id: uuid.UUID | None
+    active_profile_name: str | None
+    desk_user_present: bool
+    in_quiet_hours: bool
+    total_open_tasks: int
+    items: list[FocusTaskItemResponse]
