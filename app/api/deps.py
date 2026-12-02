@@ -20,10 +20,13 @@ from app.services.analytics_service import AnalyticsService
 from app.services.auth_service import AuthService
 from app.services.device_service import DeviceService
 from app.services.event_service import EventService
+from app.services.focus_service import FocusService
 from app.services.intent_service import IntentService
+from app.services.maintenance_service import MaintenanceService
 from app.services.profile_service import ProfileService
 from app.services.proposal_service import ProposalService
 from app.services.sync_service import SyncService
+from app.services.system_settings_service import SystemSettingsService
 from app.services.task_service import TaskService
 from app.services.user_service import UserService
 
@@ -94,6 +97,18 @@ def get_analytics_service(request: Request) -> AnalyticsService:
 
 def get_admin_service(request: Request) -> AdminService:
     return request.app.state.admin_service
+
+
+def get_system_settings_service(request: Request) -> SystemSettingsService:
+    return request.app.state.system_settings_service
+
+
+def get_focus_service(request: Request) -> FocusService:
+    return request.app.state.focus_service
+
+
+def get_maintenance_service(request: Request) -> MaintenanceService:
+    return request.app.state.maintenance_service
 
 
 async def get_current_user(

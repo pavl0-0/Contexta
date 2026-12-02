@@ -19,10 +19,13 @@ from app.services.analytics_service import AnalyticsService
 from app.services.auth_service import AuthService
 from app.services.device_service import DeviceService
 from app.services.event_service import EventService
+from app.services.focus_service import FocusService
 from app.services.intent_service import IntentService
+from app.services.maintenance_service import MaintenanceService
 from app.services.profile_service import ProfileService
 from app.services.proposal_service import ProposalService
 from app.services.sync_service import SyncService
+from app.services.system_settings_service import SystemSettingsService
 from app.services.task_service import TaskService
 from app.services.user_service import UserService
 
@@ -91,10 +94,18 @@ def create_app(
     )
     resolved_google = google_verifier or DefaultGoogleOAuthVerifier(cfg.google_client_id)
 
+    system_settings_service = SystemSettingsService(cfg)
     task_service = TaskService(event_publisher=resolved_publisher)
-    profile_service = ProfileService(settings=cfg, event_publisher=resolved_publisher)
+    profile_service = ProfileService(
+        settings=cfg,
+        event_publisher=resolved_publisher,
+        system_settings=system_settings_service,
+    )
     proposal_service = ProposalService(
-        settings=cfg, task_service=task_service, event_publisher=resolved_publisher
+        settings=cfg,
+        task_service=task_service,
+        event_publisher=resolved_publisher,
+        system_settings=system_settings_service,
     )
     intent_service = IntentService(
         settings=cfg,
@@ -102,26 +113,41 @@ def create_app(
         task_service=task_service,
         profile_service=profile_service,
         event_publisher=resolved_publisher,
+        system_settings=system_settings_service,
+    )
+    analytics_service = AnalyticsService(settings=cfg, system_settings=system_settings_service)
+    focus_service = FocusService()
+    maintenance_service = MaintenanceService(
+        analytics_service=analytics_service,
+        event_publisher=resolved_publisher,
     )
 
     app.state.settings = cfg
     app.state.engine = engine
     app.state.session_factory = session_factory
+    app.state.system_settings_service = system_settings_service
     app.state.auth_service = AuthService(settings=cfg, google_verifier=resolved_google)
-    app.state.user_service = UserService(settings=cfg)
-    app.state.device_service = DeviceService(settings=cfg)
+    app.state.user_service = UserService(settings=cfg, system_settings=system_settings_service)
+    app.state.device_service = DeviceService(settings=cfg, system_settings=system_settings_service)
     app.state.profile_service = profile_service
     app.state.task_service = task_service
+    app.state.focus_service = focus_service
     app.state.intent_service = intent_service
     app.state.proposal_service = proposal_service
     app.state.sync_service = SyncService(
-        settings=cfg, task_service=task_service, event_publisher=resolved_publisher
+        settings=cfg,
+        task_service=task_service,
+        event_publisher=resolved_publisher,
+        system_settings=system_settings_service,
     )
     app.state.event_service = EventService(
         event_publisher=resolved_publisher, profile_service=profile_service
     )
-    app.state.analytics_service = AnalyticsService(settings=cfg)
-    app.state.admin_service = AdminService(settings=cfg)
+    app.state.analytics_service = analytics_service
+    app.state.maintenance_service = maintenance_service
+    app.state.admin_service = AdminService(
+        settings=cfg, system_settings=system_settings_service
+    )
 
     register_exception_handlers(app)
     app.include_router(api_v1_router)
