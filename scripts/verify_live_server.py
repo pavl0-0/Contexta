@@ -130,6 +130,11 @@ def main() -> None:
             assert approved.json()["proposal"]["status"] == "applied"
             assert approved.json()["task"]["profile_id"] == study_id
 
+            # 5b. Context-aware Focus Queue & multimodal delivery routing
+            focus = client.get("/api/v1/tasks/focus", headers=headers)
+            assert focus.status_code == 200 and focus.json()["total_open_tasks"] == 1
+            assert focus.json()["items"][0]["delivery_channel"] in ("desk_and_mobile", "mobile_only")
+
             # 6. GDPR export & clean deletion of temporary verification user
             export = client.get("/api/v1/users/me/export", headers=headers)
             assert export.status_code == 200 and len(export.json()["tasks"]) == 1
