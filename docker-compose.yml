@@ -34,7 +34,7 @@ services:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-contexta}:${POSTGRES_PASSWORD:-contexta_secret_2026}@postgres:5432/${POSTGRES_DB:-contexta}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-change-this-secret-key-at-least-32-chars-long}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-4-hydrogen}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
       APP_ENV: ${APP_ENV:-development}
     ports:
       - "${API_PORT:-8001}:8000"

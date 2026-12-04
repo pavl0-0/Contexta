@@ -184,10 +184,18 @@ class IntentService:
         # Compute uncertain fields where confidence < dynamic threshold (BR-I-01)
         conf_threshold = await self._system_settings.get_float(uow, "llm_confidence_threshold")
         ttl_hours = await self._system_settings.get_int(uow, "proposal_ttl_hours")
-        confidences = {
-            k: round(max(0.0, min(1.0, float(v))), 3)
-            for k, v in out.field_confidences.items()
+        field_aliases = {
+            "due_at_iso": "due_at",
+            "profile_name": "profile_id",
         }
+        confidences: dict[str, float] = {}
+        for raw_field, score_val in out.field_confidences.items():
+            canonical_field = field_aliases.get(raw_field, raw_field)
+            clamped = round(max(0.0, min(1.0, float(score_val))), 3)
+            if canonical_field in confidences:
+                confidences[canonical_field] = min(confidences[canonical_field], clamped)
+            else:
+                confidences[canonical_field] = clamped
         uncertain_fields = sorted(
             field for field, score in confidences.items() if score < conf_threshold
         )

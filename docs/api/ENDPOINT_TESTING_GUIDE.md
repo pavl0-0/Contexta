@@ -436,7 +436,7 @@
 - **Приклад JSON:**
 ```json
 {
-  "title": "Захистити ЛР №2 (оновлено)",
+  "title": "Підготувати квартальний звіт (оновлено)",
   "status": "in_progress",
   "priority": "urgent",
   "expected_version": 1
@@ -515,7 +515,7 @@
     - **`intent.error_message`** *(string | null)*, **`intent.created_at`** *(datetime, UTC)*.
   - **`proposal`** *(object — `ChangeProposalResponse`)* — створена пропозиція для погодження (повний опис полів див. у п. 8.2); її **`proposal.id`** потрібен для `/approve` або `/reject`.
   - **`llm_status`** *(enum: `"success"` | `"fallback"` | `"quota_exceeded"` | `"error"`)* — реальний результат звернення до Gemini (`"fallback"`, якщо локально не заданий `GEMINI_API_KEY`).
-  - **`llm_model`** *(string)* — використана модель (напр. `gemini-2.5-flash` або fallback-режим).
+  - **`llm_model`** *(string)* — використана модель (напр. `gemini-3.5-flash-lite` / `gemini-3.1-flash-lite` або fallback-режим).
   - **`uncertain_fields`** *(array[string])* — перелік полів із `confidence < 0.7`, які обов’язково треба підтвердити або виправити при погодженні (`BR-I-01`).
 - **Перевірки помилок:** перевищення 30 запитів/міс на тарифі Free → `429 LLM_QUOTA_EXCEEDED`.
 

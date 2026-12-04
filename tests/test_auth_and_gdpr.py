@@ -94,7 +94,7 @@ async def test_google_signin_and_gdpr_export_and_deletion(client: httpx.AsyncCli
     t_resp = await client.post(
         "/api/v1/tasks",
         headers=headers,
-        json={"title": "Prepare Lab 2 report", "priority": "high"},
+        json={"title": "Prepare quarterly report", "priority": "high"},
     )
     assert t_resp.status_code == 201
 

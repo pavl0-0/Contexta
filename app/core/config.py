@@ -39,7 +39,7 @@ class Settings(BaseSettings):
 
     google_client_id: str = Field(default="")
     gemini_api_key: str = Field(default="")
-    gemini_model: str = Field(default="gemini-4-hydrogen")
+    gemini_model: str = Field(default="gemini-3.5-flash-lite")
     llm_timeout_seconds: float = Field(default=10.0, gt=0)
 
     # Business-rule parameters from Vision and Scope v1.0

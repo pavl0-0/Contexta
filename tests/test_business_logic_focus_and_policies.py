@@ -2,12 +2,15 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
 
-from tests.conftest import register_and_auth
+from app.adapters.llm_gateway import GeminiLlmGateway, StructuredVoiceOutput, resolve_thinking_level
+from app.db.models.enums import IntentType, LlmCallStatus, TaskPriority
+from tests.conftest import FakeLlmGateway, register_and_auth
 
 
 @pytest.mark.asyncio
@@ -216,3 +219,70 @@ async def test_focus_queue_scoring_and_multimodal_delivery_routing(
     channels_by_id = {item["task"]["id"]: item["delivery_channel"] for item in d2["items"]}
     assert channels_by_id[t_overdue_urgent["id"]] == "mobile_only"
     assert channels_by_id[t_other["id"]] == "suppressed_silent"
+
+
+@pytest.mark.asyncio
+async def test_llm_gateway_model_failover_and_confidence_alias_normalization(
+    client: httpx.AsyncClient,
+    fake_llm: FakeLlmGateway,
+) -> None:
+    assert resolve_thinking_level("gemini-3.1-flash-lite") == "minimal"
+    assert resolve_thinking_level("gemini-4-hydrogen") == "low"
+
+    gw = GeminiLlmGateway(
+        api_key="dummy-test-key",
+        model_name="gemini-4-hydrogen",
+        fallback_models=("gemini-3.1-flash-lite",),
+    )
+    attempted: list[str] = []
+
+    def fake_invoke(model_name: str, _prompt_text: str, _timeout: float):
+        attempted.append(model_name)
+        if model_name == "gemini-4-hydrogen":
+            raise RuntimeError("503 service_unavailable")
+        return SimpleNamespace(
+            output_text=(
+                '{"intent_type":"create_task","title":"Test",'
+                '"due_at_iso":"2026-12-05T08:00:00Z","priority":"high",'
+                '"field_confidences":{"title":0.95,"due_at_iso":0.5}}'
+            ),
+            usage=SimpleNamespace(total_input_tokens=100, total_output_tokens=50),
+        )
+
+    gw._invoke_gemini_sync = fake_invoke  # type: ignore[method-assign]
+    res = await gw.structure_voice_request(
+        transcript="Завтра тест",
+        current_datetime_utc=datetime.now(UTC),
+        user_timezone="Europe/Kyiv",
+        profile_names=["Робота"],
+    )
+    assert attempted == ["gemini-4-hydrogen", "gemini-3.1-flash-lite"]
+    assert res.status == LlmCallStatus.SUCCESS
+    assert res.model_name == "gemini-3.1-flash-lite"
+
+    # Verify due_at_iso confidence alias maps cleanly to 'due_at' in IntentService + ProposalService
+    _, headers = await register_and_auth(client)
+    fake_llm.next_output = StructuredVoiceOutput(
+        intent_type=IntentType.CREATE_TASK,
+        title="Уточнити дедлайн",
+        due_at_iso="2026-12-06T10:00:00+00:00",
+        priority=TaskPriority.MEDIUM,
+        field_confidences={"title": 0.96, "due_at_iso": 0.42},
+    )
+    voice = await client.post(
+        "/api/v1/voice/structure",
+        headers=headers,
+        json={"transcript": "Уточнити дедлайн колись"},
+    )
+    assert voice.status_code == 201
+    assert voice.json()["uncertain_fields"] == ["due_at"]
+    prop_id = voice.json()["proposal"]["id"]
+
+    # Overriding 'due_at' cleanly clears the uncertainty guard
+    app = await client.post(
+        f"/api/v1/proposals/{prop_id}/approve",
+        headers=headers,
+        json={"overrides": {"due_at": "2026-12-07T10:00:00+00:00"}},
+    )
+    assert app.status_code == 200
+    assert app.json()["task"]["title"] == "Уточнити дедлайн"

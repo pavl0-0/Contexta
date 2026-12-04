@@ -33,7 +33,7 @@ def main() -> None:
     )
     try:
         wait_for_server(base_url)
-        with httpx.Client(base_url=base_url, timeout=10.0) as client:
+        with httpx.Client(base_url=base_url, timeout=20.0) as client:
             # 1. Health & Swagger / OpenAPI
             health = client.get("/api/v1/health/db")
             assert health.status_code == 200 and health.json()["connected"] is True

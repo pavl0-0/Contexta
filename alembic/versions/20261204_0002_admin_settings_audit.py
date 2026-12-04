@@ -1,4 +1,4 @@
-"""Add system_settings and admin_audit_logs tables for Lab 3 governance.
+"""Add system_settings and admin_audit_logs tables for runtime governance and audit logging.
 
 Revision ID: 20261204_0002
 Revises: 20261127_0001
