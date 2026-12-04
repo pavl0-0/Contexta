@@ -1222,6 +1222,66 @@
         }
       }
     },
+    "/api/v1/tasks/focus": {
+      "get": {
+        "tags": [
+          "Tasks & Subtasks"
+        ],
+        "summary": "Build context-aware prioritized focus queue with multimodal notification routing (BR-F-02, BR-COMP-01, BR-I-03)",
+        "operationId": "get_focus_queue_api_v1_tasks_focus_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 10,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "include_other_profiles",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Other Profiles"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FocusQueueResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/tasks/{task_id}": {
       "get": {
         "tags": [
@@ -2658,7 +2718,7 @@
         "tags": [
           "Administration (No Private Task Access)"
         ],
-        "summary": "Update a user's subscription tier (Free/Pro) or active status",
+        "summary": "Update a user's subscription tier (Free/Pro) or active status with audit logging",
         "operationId": "admin_update_user_tier_api_v1_admin_users__user_id__tier_patch",
         "security": [
           {
@@ -2694,6 +2754,129 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UserPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{user_id}/role": {
+      "patch": {
+        "tags": [
+          "Administration (No Private Task Access)"
+        ],
+        "summary": "Update a user's RBAC role with anti-self-demotion and last-admin protection",
+        "operationId": "admin_update_user_role_api_v1_admin_users__user_id__role_patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminUpdateUserRoleRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{user_id}/force-logout": {
+      "post": {
+        "tags": [
+          "Administration (No Private Task Access)"
+        ],
+        "summary": "Revoke all active refresh sessions for a user account",
+        "operationId": "admin_force_logout_user_api_v1_admin_users__user_id__force_logout_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AdminActionReasonRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminForceLogoutResponse"
                 }
               }
             }
@@ -2793,7 +2976,7 @@
         "tags": [
           "Administration (No Private Task Access)"
         ],
-        "summary": "Immediately block a compromised ESP32 desk module",
+        "summary": "Immediately block a compromised ESP32 desk module with audit logging",
         "operationId": "admin_block_device_api_v1_admin_devices__device_id__block_post",
         "security": [
           {
@@ -2812,6 +2995,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AdminActionReasonRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -2819,6 +3019,352 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DeskDeviceResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/devices/{device_id}/unblock": {
+      "post": {
+        "tags": [
+          "Administration (No Private Task Access)"
+        ],
+        "summary": "Restore a blocked ESP32 desk module to active status (revoked devices require re-pairing)",
+        "operationId": "admin_unblock_device_api_v1_admin_devices__device_id__unblock_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Device Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AdminActionReasonRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeskDeviceResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/settings": {
+      "get": {
+        "tags": [
+          "Administration (No Private Task Access)"
+        ],
+        "summary": "List runtime-governable system business-rule parameters with bounds and overrides",
+        "operationId": "admin_list_settings_api_v1_admin_settings_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdminSystemSettingResponse"
+                  },
+                  "type": "array",
+                  "title": "Response Admin List Settings Api V1 Admin Settings Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/settings/{key}": {
+      "patch": {
+        "tags": [
+          "Administration (No Private Task Access)"
+        ],
+        "summary": "Update a runtime system business-rule parameter in PostgreSQL with audit logging",
+        "operationId": "admin_update_setting_api_v1_admin_settings__key__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminUpdateSystemSettingRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSystemSettingResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/activity": {
+      "get": {
+        "tags": [
+          "Administration (No Private Task Access)"
+        ],
+        "summary": "Privacy-preserving operational activity monitoring across events, intents, and proposals",
+        "operationId": "admin_activity_summary_api_v1_admin_activity_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 90,
+              "minimum": 1,
+              "default": 7,
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminActivitySummaryResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/audit-logs": {
+      "get": {
+        "tags": [
+          "Administration (No Private Task Access)"
+        ],
+        "summary": "Inspect immutable administrative audit logs with filtering",
+        "operationId": "admin_list_audit_logs_api_v1_admin_audit_logs_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Action"
+            }
+          },
+          {
+            "name": "target_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Target Type"
+            }
+          },
+          {
+            "name": "admin_user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Admin User Id"
+            }
+          },
+          {
+            "name": "from_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From Date"
+            }
+          },
+          {
+            "name": "to_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To Date"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_AdminAuditLogResponse_"
                 }
               }
             }
@@ -2886,12 +3432,147 @@
         }
       }
     },
+    "/api/v1/admin/llm-logs": {
+      "get": {
+        "tags": [
+          "Administration (No Private Task Access)"
+        ],
+        "summary": "List privacy-preserving operational LLM telemetry records without transcripts",
+        "operationId": "admin_list_llm_logs_api_v1_admin_llm_logs_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/LlmCallStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 365,
+              "minimum": 1,
+              "default": 30,
+              "title": "Days"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_AdminLlmLogItemResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/maintenance/run": {
+      "post": {
+        "tags": [
+          "Administration (No Private Task Access)"
+        ],
+        "summary": "Execute compliance housekeeping jobs (expire proposals, scrub transcripts, archive events, aggregates)",
+        "operationId": "admin_run_maintenance_api_v1_admin_maintenance_run_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminMaintenanceRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminMaintenanceRunResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/admin/events/archive": {
       "post": {
         "tags": [
           "Administration (No Private Task Access)"
         ],
-        "summary": "Mark raw domain events older than 90 days as archived for cold Parquet storage (MF-7)",
+        "summary": "Mark raw domain events older than configured retention window as archived (MF-7)",
         "operationId": "admin_archive_events_api_v1_admin_events_archive_post",
         "responses": {
           "200": {
@@ -2915,6 +3596,134 @@
   },
   "components": {
     "schemas": {
+      "AdminActionReasonRequest": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "title": "AdminActionReasonRequest"
+      },
+      "AdminActivitySummaryResponse": {
+        "properties": {
+          "window_days": {
+            "type": "integer",
+            "title": "Window Days"
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Since"
+          },
+          "total_events": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Events"
+          },
+          "active_users_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Active Users Count"
+          },
+          "active_devices_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Active Devices Count"
+          },
+          "events_by_category": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Events By Category"
+          },
+          "top_event_types": {
+            "items": {
+              "$ref": "#/components/schemas/AdminTopEventTypeItem"
+            },
+            "type": "array",
+            "title": "Top Event Types"
+          },
+          "intents_by_source": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Intents By Source"
+          },
+          "intents_by_status": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Intents By Status"
+          },
+          "proposals_by_status": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Proposals By Status"
+          },
+          "proposal_approval_rate_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposal Approval Rate Pct"
+          },
+          "proposal_conflict_rate_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposal Conflict Rate Pct"
+          },
+          "proposal_expiration_rate_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposal Expiration Rate Pct"
+          }
+        },
+        "type": "object",
+        "required": [
+          "window_days",
+          "since",
+          "total_events",
+          "active_users_count",
+          "active_devices_count",
+          "events_by_category",
+          "top_event_types",
+          "intents_by_source",
+          "intents_by_status",
+          "proposals_by_status"
+        ],
+        "title": "AdminActivitySummaryResponse"
+      },
       "AdminArchiveEventsResponse": {
         "properties": {
           "archived_events_count": {
@@ -2928,6 +3737,124 @@
           "archived_events_count"
         ],
         "title": "AdminArchiveEventsResponse"
+      },
+      "AdminAuditLogResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "admin_user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admin User Id"
+          },
+          "action": {
+            "type": "string",
+            "title": "Action"
+          },
+          "target_type": {
+            "type": "string",
+            "title": "Target Type"
+          },
+          "target_id": {
+            "type": "string",
+            "title": "Target Id"
+          },
+          "old_value": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old Value"
+          },
+          "new_value": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Value"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "admin_user_id",
+          "action",
+          "target_type",
+          "target_id",
+          "old_value",
+          "new_value",
+          "reason",
+          "request_id",
+          "created_at"
+        ],
+        "title": "AdminAuditLogResponse"
+      },
+      "AdminForceLogoutResponse": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "revoked_sessions": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Revoked Sessions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "revoked_sessions"
+        ],
+        "title": "AdminForceLogoutResponse"
       },
       "AdminHealthResponse": {
         "properties": {
@@ -2985,6 +3912,84 @@
           "checked_at"
         ],
         "title": "AdminHealthResponse"
+      },
+      "AdminLlmLogItemResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "intent_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intent Id"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "model_name": {
+            "type": "string",
+            "title": "Model Name"
+          },
+          "prompt_version": {
+            "type": "string",
+            "title": "Prompt Version"
+          },
+          "status": {
+            "$ref": "#/components/schemas/LlmCallStatus"
+          },
+          "input_tokens": {
+            "type": "integer",
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "type": "integer",
+            "title": "Output Tokens"
+          },
+          "latency_ms": {
+            "type": "integer",
+            "title": "Latency Ms"
+          },
+          "estimated_cost_usd": {
+            "type": "number",
+            "title": "Estimated Cost Usd"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "user_id",
+          "intent_id",
+          "provider",
+          "model_name",
+          "prompt_version",
+          "status",
+          "input_tokens",
+          "output_tokens",
+          "latency_ms",
+          "estimated_cost_usd",
+          "created_at"
+        ],
+        "title": "AdminLlmLogItemResponse"
       },
       "AdminLlmUsageSummaryResponse": {
         "properties": {
@@ -3044,6 +4049,270 @@
         ],
         "title": "AdminLlmUsageSummaryResponse"
       },
+      "AdminMaintenanceRunRequest": {
+        "properties": {
+          "jobs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Jobs",
+            "description": "Jobs to execute: expire_proposals, scrub_transcripts, archive_events, recalculate_aggregates, or all."
+          },
+          "target_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Date"
+          }
+        },
+        "type": "object",
+        "title": "AdminMaintenanceRunRequest"
+      },
+      "AdminMaintenanceRunResponse": {
+        "properties": {
+          "executed_jobs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Executed Jobs"
+          },
+          "expired_proposals_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Expired Proposals Count"
+          },
+          "scrubbed_intents_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Scrubbed Intents Count"
+          },
+          "scrubbed_proposals_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Scrubbed Proposals Count"
+          },
+          "archived_events_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Archived Events Count"
+          },
+          "recalculated_users_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Recalculated Users Count"
+          },
+          "recalculated_aggregates_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Recalculated Aggregates Count"
+          },
+          "executed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Executed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "executed_jobs",
+          "expired_proposals_count",
+          "scrubbed_intents_count",
+          "scrubbed_proposals_count",
+          "archived_events_count",
+          "recalculated_users_count",
+          "recalculated_aggregates_count",
+          "executed_at"
+        ],
+        "title": "AdminMaintenanceRunResponse"
+      },
+      "AdminSystemSettingResponse": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Value"
+          },
+          "default_value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Default Value"
+          },
+          "is_overridden": {
+            "type": "boolean",
+            "title": "Is Overridden"
+          },
+          "value_type": {
+            "type": "string",
+            "title": "Value Type"
+          },
+          "min_value": {
+            "type": "number",
+            "title": "Min Value"
+          },
+          "max_value": {
+            "type": "number",
+            "title": "Max Value"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "updated_by_user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By User Id"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "value",
+          "default_value",
+          "is_overridden",
+          "value_type",
+          "min_value",
+          "max_value",
+          "description"
+        ],
+        "title": "AdminSystemSettingResponse"
+      },
+      "AdminTopEventTypeItem": {
+        "properties": {
+          "event_type": {
+            "type": "string",
+            "title": "Event Type"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "event_type",
+          "count"
+        ],
+        "title": "AdminTopEventTypeItem"
+      },
+      "AdminUpdateSystemSettingRequest": {
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Value"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value"
+        ],
+        "title": "AdminUpdateSystemSettingRequest"
+      },
+      "AdminUpdateUserRoleRequest": {
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/UserRole"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role"
+        ],
+        "title": "AdminUpdateUserRoleRequest"
+      },
       "AdminUpdateUserTierRequest": {
         "properties": {
           "subscription_tier": {
@@ -3066,6 +4335,18 @@
               }
             ],
             "title": "Is Active"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
           }
         },
         "type": "object",
@@ -4145,6 +5426,103 @@
         ],
         "title": "ExecutionAggregateResponse"
       },
+      "FocusQueueResponse": {
+        "properties": {
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          },
+          "active_profile_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Profile Id"
+          },
+          "active_profile_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Profile Name"
+          },
+          "desk_user_present": {
+            "type": "boolean",
+            "title": "Desk User Present"
+          },
+          "in_quiet_hours": {
+            "type": "boolean",
+            "title": "In Quiet Hours"
+          },
+          "total_open_tasks": {
+            "type": "integer",
+            "title": "Total Open Tasks"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FocusTaskItemResponse"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "generated_at",
+          "active_profile_id",
+          "active_profile_name",
+          "desk_user_present",
+          "in_quiet_hours",
+          "total_open_tasks",
+          "items"
+        ],
+        "title": "FocusQueueResponse"
+      },
+      "FocusTaskItemResponse": {
+        "properties": {
+          "task": {
+            "$ref": "#/components/schemas/TaskResponse"
+          },
+          "focus_score": {
+            "type": "number",
+            "title": "Focus Score"
+          },
+          "delivery_channel": {
+            "type": "string",
+            "title": "Delivery Channel"
+          },
+          "is_overdue": {
+            "type": "boolean",
+            "title": "Is Overdue"
+          },
+          "score_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Score Reasons"
+          }
+        },
+        "type": "object",
+        "required": [
+          "task",
+          "focus_score",
+          "delivery_channel",
+          "is_overdue",
+          "score_reasons"
+        ],
+        "title": "FocusTaskItemResponse"
+      },
       "GdprExportResponse": {
         "properties": {
           "exported_at": {
@@ -4454,6 +5832,74 @@
           "urgent_only"
         ],
         "title": "NotificationPolicy"
+      },
+      "PaginatedResponse_AdminAuditLogResponse_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AdminAuditLogResponse"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "PaginatedResponse[AdminAuditLogResponse]"
+      },
+      "PaginatedResponse_AdminLlmLogItemResponse_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AdminLlmLogItemResponse"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "PaginatedResponse[AdminLlmLogItemResponse]"
       },
       "PaginatedResponse_AdminUserMetadataResponse_": {
         "properties": {

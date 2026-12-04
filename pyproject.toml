@@ -9,6 +9,7 @@ description = "Contexta — Server API and PostgreSQL Database for Multimodal Pe
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115.0",
+    "opentelemetry-api>=1.44.0,<1.46.0",
     "uvicorn[standard]>=0.32.0",
     "sqlalchemy[asyncio]>=2.0.36",
     "asyncpg>=0.30.0",
