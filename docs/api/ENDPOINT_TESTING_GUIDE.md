@@ -1,6 +1,6 @@
-# Повний довідник, опис полів відповіді та тестування всіх 53 ендпоінтів Contexta API
+# Повний довідник, опис полів відповіді та тестування всіх 63 ендпоінтів Contexta API
 
-Цей довідник описує **кожну з 53 операцій** на `42` маршрутах REST API v1 (`http://127.0.0.1:8001/docs`): призначення, авторизацію, вхідні параметри та JSON-шаблони, **повний розбір полів відповіді (`200` / `201` / `204` / `4xx`)** і сценарії перевірки бізнес-правил.
+Цей довідник описує **кожну з 63 операцій** на `52` маршрутах REST API v1 (`http://127.0.0.1:8001/docs`): призначення, авторизацію, вхідні параметри та JSON-шаблони, **повний розбір полів відповіді (`200` / `201` / `204` / `4xx`)** і сценарії перевірки бізнес-правил.
 
 > **Важливі правила роботи у Swagger UI:**
 > - **Без лапок і `Bearer `:** у вікно **Authorize** вставляй лише чисте значення токена (`eyJhbGci...` для користувача/адміна або `ctx_dev_...` для ESP32).
@@ -367,9 +367,26 @@
 
 ---
 
-## 6. Tasks & Subtasks (9 ендпоінтів)
+## 6. Tasks & Subtasks (10 ендпоінтів)
 
-### 6.1 `GET /api/v1/tasks`
+### 6.1 `GET /api/v1/tasks/focus`
+- **Доступ:** User JWT.
+- **Query-фільтри (усі опційні):** `limit` (`1..50`, типово `10`), `include_other_profiles` (`false`/`true` — чи включати відкриті завдання неактивних профілів).
+- **Пояснення:** Пріоритизує відкриті завдання (`todo` / `in_progress`) за детермінованою формулою скорингу (пріоритет + активний профіль `+25` + близькість дедлайну + прогрес підзавдань) та визначає канал доставлення сповіщень з урахуванням `notification_policy`, тихих годин `BR-COMP-01` і присутності користувача за ESP32 (`BR-I-03`).
+- **Поля відповіді (`200 OK` — `FocusQueueResponse`):**
+  - **`generated_at`** *(datetime, UTC)* — час формування черги фокусу;
+  - **`active_profile_id`** *(UUID | null)*, **`active_profile_name`** *(string | null)* — поточний активний контекстний профіль;
+  - **`desk_user_present`** *(boolean)* — чи зафіксована присутність користувача за столом на хоча б одному активному ESP32;
+  - **`in_quiet_hours`** *(boolean)* — чи тривають зараз тихі години активного профілю;
+  - **`total_open_tasks`** *(integer)* — загальна кількість оцінених відкритих задач (до обрізання за `limit`);
+  - **`items`** *(array[`FocusTaskItemResponse`])* — відсортований за спаданням рейтингу список:
+    - **`items[].task`** *(object — `TaskResponse`)* — повна картка завдання з підзавданнями;
+    - **`items[].focus_score`** *(number)* — обчислений числовий бал релевантності;
+    - **`items[].delivery_channel`** *(string)* — обраний канал (`"desk_and_mobile"` | `"mobile_only"` | `"deferred_quiet_hours"` | `"suppressed_policy"` | `"suppressed_silent"`);
+    - **`items[].is_overdue`** *(boolean)* — чи прострочений дедлайн `due_at`;
+    - **`items[].score_reasons`** *(array[string])* — перелік застосованих чинників рейтингу (напр. `["priority:urgent", "active_profile_match", "overdue"]`).
+
+### 6.2 `GET /api/v1/tasks`
 - **Доступ:** User JWT.
 - **Query-фільтри (усі опційні):** `profile_id`, `active_profile_only`, `status` (`todo`/`in_progress`/`done`/`cancelled`), `priority` (`low`/`medium`/`high`/`urgent`), `due_from` / `due_to` (ISO-час), `search`, `limit`, `offset`.
 - **Поля відповіді (`200 OK` — `PaginatedResponse[TaskResponse]`):** `{items, total, limit, offset}`, де кожен елемент **`TaskResponse`** містить:
@@ -387,9 +404,9 @@
   - **`completed_at`** *(datetime | null, UTC)* — фактичний час завершення (для `"done"`);
   - **`version`** *(integer)* — монотонний лічильник версії для оптимістичного блокування (`BR-A-01`);
   - **`created_at`**, **`updated_at`** *(datetime, UTC)*;
-  - **`subtasks`** *(array[`SubtaskResponse`])* — вкладені кроки чеклісту (поля див. у п. 6.7).
+  - **`subtasks`** *(array[`SubtaskResponse`])* — вкладені кроки чеклісту (поля див. у п. 6.8).
 
-### 6.2 `POST /api/v1/tasks`
+### 6.3 `POST /api/v1/tasks`
 - **Доступ:** User JWT. Query `source` (опційно, типово `web`).
 - **Пояснення:** Пряме ручне створення завдання власником (`MF-2`) з перевіркою профілю (`BR-F-01`) та розрахунком `reminder_at` (`BR-COMP-01`).
 - **Приклад JSON:**
@@ -405,15 +422,15 @@
 }
 ```
 - **Поля відповіді (`201 Created` — `TaskResponse` + header `ETag`):**
-  - Тіло відповіді — об’єкт **`TaskResponse`** (див. п. 6.1) із **`version: 1`**, обчисленим **`reminder_at`** і порожнім масивом `subtasks: []`;
+  - Тіло відповіді — об’єкт **`TaskResponse`** (див. п. 6.2) із **`version: 1`**, обчисленим **`reminder_at`** і порожнім масивом `subtasks: []`;
   - У **Response headers** додається **`etag: "v1"`**.
 - **Перевірки помилок:** неіснуючий `profile_id` → `422 PROFILE_REQUIRED`.
 
-### 6.3 `GET /api/v1/tasks/{task_id}`
+### 6.4 `GET /api/v1/tasks/{task_id}`
 - **Доступ:** User JWT. Path: `task_id`.
 - **Поля відповіді (`200 OK` — `TaskResponse` + header `ETag`):** одне завдання разом із його масивом `subtasks` та заголовком `etag: "v{version}"`. (Видалене або чуже → `404`).
 
-### 6.4 `PATCH /api/v1/tasks/{task_id}`
+### 6.5 `PATCH /api/v1/tasks/{task_id}`
 - **Доступ:** User JWT. Path: `task_id`. Опційний заголовок `If-Match` (`"v1"` або `v1`).
 - **Пояснення:** Оновлює завдання з оптимістичним контролем версій (`BR-A-01`).
 - **Приклад JSON:**
@@ -428,19 +445,19 @@
 - **Поля відповіді (`200 OK` — `TaskResponse` + header `ETag`):** оновлений об’єкт **`TaskResponse`** з інкрементованою **`version`** (`2`) та оновленим **`etag: "v2"`** у заголовках.
 - **Перевірки помилок:** застарілі `expected_version` / `If-Match` → `409 Conflict`.
 
-### 6.5 `POST /api/v1/tasks/{task_id}/complete`
+### 6.6 `POST /api/v1/tasks/{task_id}/complete`
 - **Доступ:** User JWT. Path: `task_id`. Опційний query `expected_version`. Тіло відсутнє.
 - **Пояснення:** Завершує завдання; якщо задано `recurrence_rule`, атомарно створює наступний екземпляр задачі (`MF-2`).
 - **Поля відповіді (`200 OK` — `TaskCompleteResponse` + header `ETag`):**
   - **`task`** *(object — `TaskResponse`)* — завершене завдання зі `status: "done"`, заповненим `completed_at` і оновленою `version`;
   - **`next_recurring_task`** *(object `TaskResponse` | null)* — автоматично заплановане наступне повторюване завдання (якщо в задачі був `recurrence_rule`), інакше `null`.
 
-### 6.6 `DELETE /api/v1/tasks/{task_id}`
+### 6.7 `DELETE /api/v1/tasks/{task_id}`
 - **Доступ:** User JWT. Path: `task_id`. Опційний query `expected_version`. Тіло відсутнє.
 - **Пояснення:** М’яке видалення (`deleted_at`) із повним збереженням історії `change_proposals` (`BR-F-03`).
 - **Поля відповіді (`204 No Content`):** тіло порожнє. Після видалення `GET /api/v1/tasks/{task_id}` поверне `404`.
 
-### 6.7 `POST /api/v1/tasks/{task_id}/subtasks`
+### 6.8 `POST /api/v1/tasks/{task_id}/subtasks`
 - **Доступ:** User JWT. Path: `task_id`.
 - **Приклад JSON:**
 ```json
@@ -457,7 +474,7 @@
   - **`position`** *(integer)* — порядковий індекс у списку (`>= 0`);
   - **`created_at`**, **`updated_at`** *(datetime, UTC)*.
 
-### 6.8 `PATCH /api/v1/tasks/{task_id}/subtasks/{subtask_id}`
+### 6.9 `PATCH /api/v1/tasks/{task_id}/subtasks/{subtask_id}`
 - **Доступ:** User JWT. Path: `task_id`, `subtask_id`.
 - **Приклад JSON:**
 ```json
@@ -467,7 +484,7 @@
 ```
 - **Поля відповіді (`200 OK` — `SubtaskResponse`):** оновлене підзавдання (`id`, `task_id`, `title`, `is_completed: true`, `position`, `created_at`, `updated_at`).
 
-### 6.9 `DELETE /api/v1/tasks/{task_id}/subtasks/{subtask_id}`
+### 6.10 `DELETE /api/v1/tasks/{task_id}/subtasks/{subtask_id}`
 - **Доступ:** User JWT. Path: `task_id`, `subtask_id`. Тіло відсутнє.
 - **Поля відповіді (`204 No Content`):** тіло порожнє.
 
@@ -751,7 +768,7 @@
 
 ---
 
-## 12. Administration — No Private Task Access (7 ендпоінтів)
+## 12. Administration — No Private Task Access (16 ендпоінтів)
 
 > **Як протестувати адмін-ендпоінти:**
 > 1. Звичайний користувач (`role: "user"`) отримує **`403 Forbidden`** на будь-якому `/admin/*`.
@@ -819,4 +836,80 @@
 ### 12.7 `POST /api/v1/admin/events/archive`
 - **Доступ:** Admin JWT. Тіло відсутнє.
 - **Поля відповіді (`200 OK` — `AdminArchiveEventsResponse`):**
-  - **`archived_events_count`** *(integer >= 0)* — кількість записів `domain_events` старших за 90 днів, яким щойно проставлено мітку `archived_at` для винесення в холодний архів (`MF-7`).
+  - **`archived_events_count`** *(integer >= 0)* — кількість записів `domain_events` старших за налаштований поріг `event_archive_days` (типово `90` днів), яким проставлено `archived_at`. У таблиці `admin_audit_logs` фіксується запис `maintenance.events_archived`.
+
+### 12.8 `PATCH /api/v1/admin/users/{user_id}/role`
+- **Доступ:** Admin JWT. Path: `user_id`.
+- **Пояснення:** Змінює RBAC-роль користувача (`user` ↔ `admin`) із захистом від самозниження (`409 SELF_ROLE_CHANGE_FORBIDDEN`) та зниження останнього активного адміна (`409 LAST_ADMIN_PROTECTED`).
+- **Приклад JSON:**
+```json
+{
+  "role": "admin",
+  "reason": "Надання прав оператора підтримки"
+}
+```
+- **Поля відповіді (`200 OK` — `UserPublic`):** оновлена картка користувача з новим значенням `role`.
+
+### 12.9 `POST /api/v1/admin/users/{user_id}/force-logout`
+- **Доступ:** Admin JWT. Path: `user_id`. Тіло опційне (`{"reason": "..."}`).
+- **Пояснення:** Миттєво відкликає всі активні `refresh_tokens` користувача й записує `user.force_logout` в аудит.
+- **Поля відповіді (`200 OK` — `AdminForceLogoutResponse`):**
+  - **`user_id`** *(UUID)* — цільовий користувач;
+  - **`revoked_sessions`** *(integer >= 0)* — кількість відкликаних refresh-сесій.
+
+### 12.10 `POST /api/v1/admin/devices/{device_id}/unblock`
+- **Доступ:** Admin JWT. Path: `device_id`. Тіло опційне (`{"reason": "..."}`).
+- **Пояснення:** Повертає заблокований (`blocked`) ESP32 у статус `active`. Відкликані користувачем (`revoked`) модулі не можуть бути розблоковані (`409 DEVICE_REVOKED_REPAIR_REQUIRED`).
+- **Поля відповіді (`200 OK` — `DeskDeviceResponse`):** об’єкт пристрою зі `status: "active"`.
+
+### 12.11 `GET /api/v1/admin/settings`
+- **Доступ:** Admin JWT.
+- **Поля відповіді (`200 OK` — `list[AdminSystemSettingResponse]`):** масив усіх 7 динамічних параметрів бізнес-правил:
+  - **`key`** *(string)* — ключ параметра (`llm_confidence_threshold`, `proposal_ttl_hours`, `free_max_profiles`, `free_monthly_llm_quota`, `max_devices_per_user`, `event_archive_days`, `monthly_cost_budget_per_user_usd`);
+  - **`value`** — чинне значення (з БД або дефолт із конфігурації);
+  - **`default_value`** — початкове значення з `.env` / `Settings`;
+  - **`is_overridden`** *(boolean)* — чи перевизначено параметр у таблиці `system_settings`;
+  - **`value_type`** (`"int"` | `"float"`), **`min_value`**, **`max_value`**, **`description`**, **`updated_by_user_id`**, **`updated_at`**.
+
+### 12.12 `PATCH /api/v1/admin/settings/{key}`
+- **Доступ:** Admin JWT. Path: `key`.
+- **Приклад JSON:**
+```json
+{
+  "value": 3,
+  "reason": "Підвищення ліміту профілів для Free-користувачів"
+}
+```
+- **Поля відповіді (`200 OK` — `AdminSystemSettingResponse`):** оновлений параметр з `is_overridden: true` (поза межами `min_value..max_value` чи невірний тип → `422 INVALID_SETTING_VALUE`, невідомий ключ → `404`).
+
+### 12.13 `GET /api/v1/admin/activity`
+- **Доступ:** Admin JWT. Query: `days` (`1..90`, типово `7`).
+- **Пояснення:** Агрегований моніторинг активності платформи без доступу до приватних текстів задач і транскриптів.
+- **Поля відповіді (`200 OK` — `AdminActivitySummaryResponse`):**
+  - **`window_days`**, **`since`** *(datetime, UTC)*;
+  - **`total_events`**, **`active_users_count`**, **`active_devices_count`** *(integer)*;
+  - **`events_by_category`** *(dict[string, int])*, **`top_event_types`** *(array[{event_type, count}])*;
+  - **`intents_by_source`**, **`intents_by_status`**, **`proposals_by_status`** *(dict[string, int])*;
+  - **`proposal_approval_rate_pct`**, **`proposal_conflict_rate_pct`**, **`proposal_expiration_rate_pct`** *(number | null)*.
+
+### 12.14 `GET /api/v1/admin/audit-logs`
+- **Доступ:** Admin JWT. Query (опційні): `action`, `target_type`, `admin_user_id`, `from_date`, `to_date`, `limit`, `offset`.
+- **Поля відповіді (`200 OK` — `PaginatedResponse[AdminAuditLogResponse]`):** `{items, total, limit, offset}`, де кожен запис `AdminAuditLogResponse` містить `id`, `admin_user_id`, `action`, `target_type`, `target_id`, `old_value`, `new_value`, `reason`, `request_id`, `created_at`.
+
+### 12.15 `GET /api/v1/admin/llm-logs`
+- **Доступ:** Admin JWT. Query (опційні): `status` (`success`/`fallback`/`quota_exceeded`/`error`), `days` (`1..365`), `limit`, `offset`.
+- **Поля відповіді (`200 OK` — `PaginatedResponse[AdminLlmLogItemResponse]`):** операційні логи викликів LLM без текстів транскриптів (`id`, `user_id`, `intent_id`, `provider`, `model_name`, `prompt_version`, `status`, `input_tokens`, `output_tokens`, `latency_ms`, `estimated_cost_usd`, `created_at`).
+
+### 12.16 `POST /api/v1/admin/maintenance/run`
+- **Доступ:** Admin JWT.
+- **Приклад JSON:**
+```json
+{
+  "jobs": ["all"]
+}
+```
+- **Пояснення:** Запускає регламентне обслуговування (підтримуються `expire_proposals`, `scrub_transcripts`, `archive_events`, `recalculate_aggregates`, або `all`) та записує підсумок до `admin_audit_logs`.
+- **Поля відповіді (`200 OK` — `AdminMaintenanceRunResponse`):**
+  - **`executed_jobs`** *(array[string])* — виконані задачі;
+  - **`expired_proposals_count`**, **`scrubbed_intents_count`**, **`scrubbed_proposals_count`**, **`archived_events_count`**, **`recalculated_users_count`**, **`recalculated_aggregates_count`** *(integer)*;
+  - **`executed_at`** *(datetime, UTC)*.
